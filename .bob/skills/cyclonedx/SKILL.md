@@ -60,7 +60,7 @@ Read the workflow file with `read_file` before starting. Each workflow is the pr
 | `workflows/` | The two step-by-step workflows. |
 | `scripts/validate_bom.py` | Validates a BOM: schema, refId uniqueness, dangling references, BOM-Links, and the slice against its system BOM. For a threat-model BOM it also runs the checks in `tm_checks.py`. |
 | `scripts/tm_checks.py`, `scripts/tm_rules.py` | Threat-model checks: identifiers against the reference files, registered `lfai:` properties, coverage, the catalogue sweep, contradictions, reasons and reviews. |
-| `scripts/slice_use_case.py` | Lists use cases, cuts the system slice for one use case into a TM-BOM skeleton (or updates an existing TM-BOM), adds serial numbers and back-links. |
+| `scripts/slice_use_case.py` | Lists use cases, cuts the system slice for one use case into a TM-BOM skeleton (or updates an existing TM-BOM), adds serial numbers, and links the system BOM and each TM-BOM to each other. |
 | `scripts/schema_tool.py` | Module-by-module navigation and extraction of the bundled schema; regenerates the schema references. |
 | `scripts/visualise_bom.py`, `scripts/visualise_bom.html` | Writes an interactive, offline HTML map of one or more BOMs: the documents and BOM-Links between them, every element with where it is declared and what references it (including through slice copies in TM-BOMs), and the schema's reference fields. The `.html` file is its page template. |
 | `scripts/tm_to_markdown.py` | Writes a TM-BOM as a Markdown threat table (threats, controls, and not-applicable decisions with their reasons) for people to read and review. |
@@ -76,6 +76,6 @@ The scripts need Python 3.9 or later. `validate_bom.py` also needs the packages 
 
 ## Reminders
 
-- Ask questions with `ask_followup_question`, and ask before editing a system BOM in place (`--assign-serial`, `--link`).
+- Ask questions with `ask_followup_question`, and ask before adding a serial number to a system BOM in place (`--assign-serial`). Linking the system BOM to each TM-BOM is the default: the slicer adds the system BOM's `threat-model` links when it writes a TM-BOM, without asking. Tell the user it did; pass `--no-link` only if they say the system BOM must not be edited.
 - Run scripts with `execute_command` from the repository root.
 - Never present a BOM that has not been through `validate_bom.py`, and report its result.

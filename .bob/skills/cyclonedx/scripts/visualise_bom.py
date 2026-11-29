@@ -362,8 +362,9 @@ def analyse(paths, schema):
                 if r.get("type") == "threat-model" and BOMLINK.match(str(r.get("url", "")))
                 and BOMLINK.match(r["url"]).group("serial") == docs[i]["serial"]]
         if not back:
-            problems.append({"sev": "warn", "doc": i, "text": f"{docs[sys_i]['name']} has no threat-model external "
-                             "reference to this TM-BOM (slice_use_case.py --link adds one)"})
+            problems.append({"sev": "error", "doc": i, "text": f"{docs[sys_i]['name']} has no threat-model external "
+                             "reference to this TM-BOM (slice_use_case.py adds one when it writes a TM-BOM; "
+                             "--link adds one to an existing TM-BOM)"})
         elif BOMLINK.match(back[0]["url"]).group("version") != docs[i]["version"]:
             problems.append({"sev": "warn", "doc": i, "text": f"{docs[sys_i]['name']} links to version "
                              f"{BOMLINK.match(back[0]['url']).group('version')} of this TM-BOM, "

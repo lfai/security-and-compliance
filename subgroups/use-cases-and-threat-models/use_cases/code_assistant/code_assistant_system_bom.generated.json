@@ -1365,5 +1365,17 @@
         }
       ]
     }
+  ],
+  "externalReferences": [
+    {
+      "type": "threat-model",
+      "url": "urn:cdx:f074bb75-458f-49d4-a91f-d9cea83368a7/2",
+      "comment": "Threat model BOM (code_assistant.tm-bom.code-assistant-1a.json) for usecase:code-assistant-1a."
+    },
+    {
+      "type": "threat-model",
+      "url": "urn:cdx:c809df95-7d85-45a1-9402-397cc6875076/2",
+      "comment": "Threat model BOM (code_assistant.tm-bom.code-assistant-1b.json) for usecase:code-assistant-1b."
+    }
   ]
 }

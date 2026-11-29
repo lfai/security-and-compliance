@@ -44,6 +44,11 @@ def system():
     return load(SYSTEM)
 
 
+def system_copy(tmp_path):
+    """A copy of the example system BOM. The slicer links the system BOM to each TM-BOM it writes, in place."""
+    return save(tmp_path / "system.json", load(SYSTEM))
+
+
 def blueprint(doc):
     return doc["blueprints"][0]
 
@@ -68,9 +73,21 @@ def test_working_group_bom_validates():
     assert code == 0, out
 
 
+def test_working_group_threat_models_link_both_ways():
+    wg = os.path.join(SKILL, "..", "..", "..", "subgroups", "use-cases-and-threat-models",
+                      "use_cases", "code_assistant")
+    system_path = os.path.join(wg, "code_assistant_system_bom.generated.json")
+    tms = [os.path.join(wg, f"code_assistant.tm-bom.code-assistant-{uc}.json") for uc in ("1a", "1b")]
+    code, out = run("validate_bom.py", system_path, *[a for tm in tms for a in ("--linked", tm)])
+    assert code == 0 and "WARNING" not in out, out
+    for tm in tms:
+        code, out = run("validate_bom.py", tm, "--system", system_path)
+        assert code == 0 and "'threat-model'" not in out, out
+
+
 def test_fresh_slice_matches_example(tmp_path):
     out_path = tmp_path / "tm.json"
-    code, out = run("slice_use_case.py", SYSTEM, "--use-case", UC_1B, "-o", out_path)
+    code, out = run("slice_use_case.py", system_copy(tmp_path), "--use-case", UC_1B, "-o", out_path)
     assert code == 0, out
     fresh, example = load(out_path), load(TM)
     assert fresh["blueprints"] == example["blueprints"]
@@ -79,15 +96,15 @@ def test_fresh_slice_matches_example(tmp_path):
 
 
 def test_slice_refuses_to_overwrite(tmp_path):
-    out_path = tmp_path / "tm.json"
-    assert run("slice_use_case.py", SYSTEM, "--use-case", UC_1B, "-o", out_path)[0] == 0
-    code, out = run("slice_use_case.py", SYSTEM, "--use-case", UC_1B, "-o", out_path)
+    out_path, sys_path = tmp_path / "tm.json", system_copy(tmp_path)
+    assert run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", out_path)[0] == 0
+    code, out = run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", out_path)
     assert code != 0 and "--update" in out
 
 
 def test_update_keeps_serial_and_threats(tmp_path):
-    tm_path = save(tmp_path / "tm.json", load(TM))
-    code, out = run("slice_use_case.py", SYSTEM, "--use-case", UC_1B, "-o", tm_path, "--update")
+    tm_path, sys_path = save(tmp_path / "tm.json", load(TM)), system_copy(tmp_path)
+    code, out = run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path, "--update")
     assert code == 0, out
     before, after = load(TM), load(tm_path)
     assert after["serialNumber"] == before["serialNumber"]
@@ -95,7 +112,80 @@ def test_update_keeps_serial_and_threats(tmp_path):
     assert after["threats"] == before["threats"]
     assert after["controls"] == before["controls"]
     assert {p["refId"] for p in after["definitions"]["parties"]} >= {"party:external-attacker"}
-    assert run("validate_bom.py", tm_path, "--system", SYSTEM)[0] == 0
+    code, out = run("validate_bom.py", tm_path, "--system", sys_path)
+    assert code == 0 and "links to version" not in out, out
+
+
+# ------------------------------------------- system BOM <-> TM-BOM links
+
+def threat_model_links(system_doc):
+    return [r["url"] for r in system_doc.get("externalReferences", []) if r["type"] == "threat-model"]
+
+
+def test_slice_links_the_system_bom_to_the_new_tm_bom(tmp_path):
+    sys_path, tm_path = system_copy(tmp_path), tmp_path / "tm.json"
+    before = load(sys_path)
+    code, out = run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path)
+    assert code == 0, out
+    after, tm = load(sys_path), load(tm_path)
+    serial = tm["serialNumber"].removeprefix("urn:uuid:")
+    assert threat_model_links(after) == threat_model_links(before) + [f"urn:cdx:{serial}/1"]
+    assert after["version"] == before["version"]  # the link does not make the TM-BOMs' links stale
+    assert {k: v for k, v in after.items() if k != "externalReferences"} == \
+        {k: v for k, v in before.items() if k != "externalReferences"}
+    code, out = run("validate_bom.py", tm_path, "--system", sys_path)
+    assert code == 0 and "'threat-model'" not in out, out
+    code, out = run("validate_bom.py", sys_path, "--linked", tm_path)
+    assert code == 0, out
+
+
+def test_update_refreshes_the_system_link_in_place(tmp_path):
+    sys_path, tm_path = system_copy(tmp_path), save(tmp_path / "tm.json", load(TM))
+    before = threat_model_links(load(sys_path))
+    assert run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path, "--update")[0] == 0
+    serial = load(TM)["serialNumber"].removeprefix("urn:uuid:")
+    assert threat_model_links(load(sys_path)) == [u.replace(f"{serial}/1", f"{serial}/2") for u in before]
+
+
+def test_no_link_leaves_the_system_bom_untouched(tmp_path):
+    sys_path, tm_path = system_copy(tmp_path), tmp_path / "tm.json"
+    before = open(sys_path, encoding="utf-8").read()
+    code, out = run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path, "--no-link")
+    assert code == 0 and "Not linked" in out, out
+    assert open(sys_path, encoding="utf-8").read() == before
+    code, out = run("validate_bom.py", tm_path, "--system", sys_path)
+    assert code == 1 and "no top-level externalReferences entry of type 'threat-model'" in out
+    assert run("slice_use_case.py", sys_path, "--link", tm_path)[0] == 0
+    assert run("validate_bom.py", tm_path, "--system", sys_path)[0] == 0
+
+
+def test_slice_to_stdout_links_nothing(tmp_path):
+    sys_path = system_copy(tmp_path)
+    before = open(sys_path, encoding="utf-8").read()
+    assert run("slice_use_case.py", sys_path, "--use-case", UC_1B)[0] == 0
+    assert open(sys_path, encoding="utf-8").read() == before
+
+
+def test_missing_system_to_tm_link_is_an_error(tmp_path, system):
+    del system["externalReferences"]
+    sys_path = save(tmp_path / "system.json", system)
+    code, out = run("validate_bom.py", TM, "--system", sys_path)
+    assert code == 1 and "has no top-level externalReferences entry of type 'threat-model'" in out
+    code, out = run("validate_bom.py", sys_path, "--linked", TM)
+    assert code == 1 and "is a threat model of this BOM" in out
+
+
+def test_stale_system_to_tm_link_warns(tmp_path, system):
+    system["externalReferences"][0]["url"] = system["externalReferences"][0]["url"].replace("/1", "/7")
+    code, out = run("validate_bom.py", TM, "--system", save(tmp_path / "system.json", system))
+    assert code == 0 and "links to version 7 of this TM-BOM" in out, out
+
+
+def test_threat_model_link_without_link_back_is_an_error(tmp_path):
+    tm = load(TM)
+    tm["externalReferences"] = [r for r in tm["externalReferences"] if r["type"] != "bom"]
+    code, out = run("validate_bom.py", SYSTEM, "--linked", save(tmp_path / "tm.json", tm))
+    assert code == 1 and "has no link back" in out
 
 
 # ----------------------------------------------- slices stay reference-closed
@@ -511,18 +601,18 @@ def test_policy_names_whole_catalogues_only():
 
 
 def test_empty_threat_model_fails_strict(tmp_path):
-    tm_path = tmp_path / "tm.json"
-    assert run("slice_use_case.py", SYSTEM, "--use-case", UC_1B, "-o", tm_path)[0] == 0
-    code, out = run("validate_bom.py", tm_path, "--system", SYSTEM, "--strict")
+    tm_path, sys_path = tmp_path / "tm.json", system_copy(tmp_path)
+    assert run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path)[0] == 0
+    code, out = run("validate_bom.py", tm_path, "--system", sys_path, "--strict")
     assert code == 1 and "has no threats" in out
 
 
 def test_empty_threat_model_still_checks_annotations(tmp_path):
-    tm_path = tmp_path / "tm.json"
-    run("slice_use_case.py", SYSTEM, "--use-case", UC_1B, "-o", tm_path)
+    tm_path, sys_path = tmp_path / "tm.json", system_copy(tmp_path)
+    run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path)
     tm = load(tm_path)
     tm["annotations"] = [na_annotation(["component:local-ide"], "not-applicable owasp-top10-web:A07:2025: n/a")]
-    code, out = run("validate_bom.py", save(tm_path, tm), "--system", SYSTEM)
+    code, out = run("validate_bom.py", save(tm_path, tm), "--system", sys_path)
     assert code == 1 and "too thin" in out
 
 

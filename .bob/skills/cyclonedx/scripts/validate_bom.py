@@ -12,10 +12,15 @@ Checks, in order:
      version, and each #<refId> fragment must exist in the system BOM.
      With --linked, links to those documents are checked the same way.
   5. With --system (threat-model BOMs): the document links to the system BOM
-     from its top-level externalReferences, and every element copied into its
+     from its top-level externalReferences (type `bom`), the system BOM links
+     back to it (type `threat-model`; a link to an older version is a
+     warning), and every element copied into its
      system slice (blueprints, definitions.components, definitions.useCases)
      is identical to the system BOM element with the same refId, ignoring the
      back-links the slicer adds.
+     With --linked (system BOMs): every linked TM-BOM that links here with
+     type `bom` has a `threat-model` link from this document, and every
+     linked document this one names with type `threat-model` links back.
   6. Checks that also run with --no-schema: no CycloneDX 1.7 keys (bomFormat,
      bom-ref, top-level components or services), exactly one kind per
      relationship, and no BOM-Link in a field that takes only a refId.
@@ -314,6 +319,17 @@ def check_neutral_descriptions(doc, report):
                                 "in the threat model")
 
 
+def document_links(doc, kind):
+    """{serial uuid: version} for the top-level externalReferences of this type that BOM-Link a whole document."""
+    found = {}
+    for r in doc.get("externalReferences", []) or []:
+        if isinstance(r, dict) and r.get("type") == kind:
+            m = BOMLINK.match(str(r.get("url", "")))
+            if m and not m.group("ref"):
+                found.setdefault(m.group("serial"), m.group("version"))
+    return found
+
+
 def check(doc, schema, report, system=None, system_path=None, linked=()):
     refs, ids = find_refs(doc, schema)
     targets = {}  # serial uuid -> (path, version, refIds)
@@ -396,11 +412,44 @@ def check(doc, schema, report, system=None, system_path=None, linked=()):
         report.warn(f"{len(paths)} BOM-Link(s) to document {other} not checked (first: {paths[0]}); "
                     "pass that document with --system or --linked to check them")
 
+    own = SERIAL.match(serial or "")
+    own_serial, own_version = (own.group(1), str(doc.get("version", 1))) if own else (None, None)
+
+    # A system BOM and each of its TM-BOMs must link to each other.
+    if own_serial:
+        tm_links = document_links(doc, "threat-model")
+        for lpath, ldoc in linked:
+            lm = SERIAL.match(ldoc.get("serialNumber", ""))
+            if not lm:
+                continue
+            name = os.path.basename(lpath)
+            derived = own_serial in document_links(ldoc, "bom")
+            listed = lm.group(1) in tm_links
+            if derived and not listed:
+                report.error(f"{name} is a threat model of this BOM (it links here with type 'bom'), but this BOM "
+                             "has no top-level externalReferences entry of type 'threat-model' linking to it "
+                             f"(expected url 'urn:cdx:{lm.group(1)}/{ldoc.get('version', 1)}'). "
+                             f"Add it with: slice_use_case.py <this BOM> --link {lpath}")
+            elif listed and not derived:
+                report.error(f"this BOM's 'threat-model' link to {name} has no link back: {name} has no top-level "
+                             f"externalReferences entry of type 'bom' linking to this BOM")
+
     if system is not None and sys_serial:
         top = [r.get("url", "") for r in doc.get("externalReferences", []) if r.get("type") == "bom"]
         if not any(BOMLINK.match(u) and BOMLINK.match(u).group("serial") == sys_serial for u in top):
             report.error("no top-level externalReferences entry of type 'bom' links to the system BOM "
                          f"(expected url 'urn:cdx:{sys_serial}/{sys_version}')")
+        if own_serial:
+            back = document_links(system, "threat-model")
+            sys_name = os.path.basename(system_path)
+            if own_serial not in back:
+                report.error(f"the system BOM {sys_name} has no top-level externalReferences entry of type "
+                             f"'threat-model' linking to this TM-BOM (expected url 'urn:cdx:{own_serial}/{own_version}'). "
+                             f"Add it with: slice_use_case.py {system_path} --link <this TM-BOM>")
+            elif back[own_serial] != own_version:
+                report.warn(f"the system BOM {sys_name} links to version {back[own_serial]} of this TM-BOM, which is "
+                            f"now version {own_version}. Refresh it with: slice_use_case.py {system_path} "
+                            "--link <this TM-BOM>")
         sys_objs = objects_by_refid(system, SLICE_SECTIONS)
         slice_containers = {b.get("refId") for b in doc.get("blueprints", []) if isinstance(b, dict)}
         for rid, (section, obj) in objects_by_refid(doc, SLICE_SECTIONS).items():

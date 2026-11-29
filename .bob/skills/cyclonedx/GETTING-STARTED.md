@@ -92,7 +92,7 @@ Ask:
 
 > Please generate a threat model from this system BOM: `<path>/system-bom.json`. Write one TM-BOM per use case into `<path>/`.
 
-The assistant follows [workflows/system-bom-to-threat-model.md](workflows/system-bom-to-threat-model.md). It will ask you to confirm which use cases to model (it skips "umbrella" use cases that only combine others) and which methodologies to use (STRIDE and MAESTRO by default). It may ask before editing the system BOM to add a serial number or links.
+The assistant follows [workflows/system-bom-to-threat-model.md](workflows/system-bom-to-threat-model.md). It will ask you to confirm which use cases to model (it skips "umbrella" use cases that only combine others) and which methodologies to use (STRIDE and MAESTRO by default). It may ask before editing the system BOM to add a serial number. It always links the system BOM and each TM-BOM to each other: each TM-BOM links to the system BOM, and the system BOM gets a `threat-model` link to each TM-BOM.
 
 For each use case it:
 1. cuts a **slice** of the system BOM into a new TM-BOM (with `scripts/slice_use_case.py`);

@@ -6,7 +6,8 @@ A CycloneDX 2.0 threat model references assets, flows and boundaries by
 therefore carries a *system slice*: copies of the system BOM elements that the
 use case exercises, under the same `refId`s, plus BOM-Links back to the system
 BOM. This tool builds that slice deterministically so every TM-BOM is cut the
-same way.
+same way, and links the two documents in both directions: the TM-BOM links to
+the system BOM, and the system BOM gets a `threat-model` link to the TM-BOM.
 
 Usage:
   slice_use_case.py SYSTEM.json --list
@@ -17,11 +18,19 @@ Usage:
   slice_use_case.py SYSTEM.json --use-case usecase:x [-o TM.json]
       Write a TM-BOM skeleton for that use case: the system slice, the links
       back to the system BOM, and empty `threats`, `controls` and `risks`.
-      Refuses to overwrite an existing file.
+      Refuses to overwrite an existing file. With -o, also adds a
+      `threat-model` link to the new TM-BOM in the system BOM, in place,
+      without changing the system BOM's version. Writing to standard output
+      links nothing.
   slice_use_case.py SYSTEM.json --use-case usecase:x -o TM.json --update
       Re-slice an existing TM-BOM after the system BOM changed: keeps its
       serialNumber, bumps its version, and carries over its threats, controls,
-      risks, weaknesses, standards and attacker parties.
+      risks, weaknesses, standards and attacker parties. Refreshes the system
+      BOM's link to it so it names the new version.
+  slice_use_case.py SYSTEM.json --use-case usecase:x -o TM.json --no-link
+      Either of the above, but leave the system BOM untouched (for a system
+      BOM you may not edit). The validator reports the missing link until it
+      is added with --link.
   slice_use_case.py SYSTEM.json --link TM.json
       Add (or refresh) a `threat-model` external reference in the system BOM,
       in place, pointing at the TM-BOM's serialNumber and version.
@@ -366,7 +375,7 @@ TM_CONTENT = ("threats", "controls", "risks", "vulnerabilities", "annotations")
 TM_DEFINITIONS = ("weaknesses", "standards", "requirements", "businessObjectives")
 
 
-def cmd_slice(system, use_case_ref, out_path, system_path, update=False):
+def cmd_slice(system, use_case_ref, out_path, system_path, update=False, link_system=True):
     if out_path == "-":
         out_path = None  # '-' means standard output
     if not serial_uuid(system):
@@ -470,25 +479,46 @@ def cmd_slice(system, use_case_ref, out_path, system_path, update=False):
             print("Empty threats/controls/risks sections are placeholders; remove any you do not fill "
                   "(empty arrays are valid but add noise).", file=sys.stderr)
         else:
-            print(f"Updated in place: serialNumber kept, version {tm['version']}. If the system BOM links to this "
-                  "TM-BOM, rerun --link to refresh the version.", file=sys.stderr)
+            print(f"Updated in place: serialNumber kept, version {tm['version']}.", file=sys.stderr)
+        if link_system:
+            entry = link_system_to_tm(system_path, system, tm, out_path)
+            print(f"Linked {system_path} -> {entry['url']} (system BOM edited in place; its version is unchanged).",
+                  file=sys.stderr)
+        else:
+            print(f"Not linked: {system_path} has no threat-model link to this version of the TM-BOM. "
+                  f"Add one with --link {out_path}.", file=sys.stderr)
     else:
         sys.stdout.write(text)
+
+
+def link_system_to_tm(system_path, system, tm, tm_path):
+    """Add or refresh the system BOM's `threat-model` link to a TM-BOM, and save the system BOM.
+
+    An earlier link to the same TM-BOM (same serialNumber) is replaced in its
+    place, so the link always names the TM-BOM's current version. The system
+    BOM's version is not changed: the link records where the threat model is,
+    and bumping the version would make every TM-BOM's link to it stale.
+    """
+    use_case = next((p.get("value") for p in tm.get("metadata", {}).get("properties", [])
+                     if p.get("name") == "lfai:threat-model:use-case"), None)
+    entry = {"type": "threat-model", "url": bomlink(tm),
+             "comment": f"Threat model BOM ({os.path.basename(tm_path)})" + (f" for {use_case}" if use_case else "") + "."}
+    prefix = f"urn:cdx:{serial_uuid(tm)}/"
+    refs = system.setdefault("externalReferences", [])
+    same = [i for i, r in enumerate(refs)
+            if r.get("type") == "threat-model" and str(r.get("url", "")).startswith(prefix)]
+    at = same[0] if same else len(refs)
+    refs[:] = [r for i, r in enumerate(refs) if i not in same]
+    refs.insert(at, entry)
+    save(system_path, system)
+    return entry
 
 
 def cmd_link(system_path, system, tm_path):
     tm = load(tm_path)
     if not serial_uuid(tm):
         sys.exit(f"{tm_path} has no valid serialNumber to link to.")
-    use_case = next((p.get("value") for p in tm.get("metadata", {}).get("properties", [])
-                     if p.get("name") == "lfai:threat-model:use-case"), None)
-    refs = system.setdefault("externalReferences", [])
-    prefix = f"urn:cdx:{serial_uuid(tm)}/"
-    refs[:] = [r for r in refs if not (r.get("type") == "threat-model" and str(r.get("url", "")).startswith(prefix))]
-    entry = {"type": "threat-model", "url": bomlink(tm),
-             "comment": f"Threat model BOM ({os.path.basename(tm_path)})" + (f" for {use_case}" if use_case else "") + "."}
-    refs.append(entry)
-    save(system_path, system)
+    entry = link_system_to_tm(system_path, system, tm, tm_path)
     print(f"Linked {system_path} -> {entry['url']}")
 
 
@@ -503,6 +533,8 @@ def main(argv=None):
     p.add_argument("-o", "--output", help="output file for --use-case (default: stdout)")
     p.add_argument("--update", action="store_true",
                    help="with --use-case -o EXISTING: re-slice in place, keeping serialNumber and threat content")
+    p.add_argument("--no-link", action="store_true",
+                   help="with --use-case -o: do not add the threat-model link to the system BOM")
     args = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -514,7 +546,7 @@ def main(argv=None):
     elif args.assign_serial:
         cmd_assign_serial(args.system, system)
     elif args.use_case:
-        cmd_slice(system, args.use_case, args.output, args.system, args.update)
+        cmd_slice(system, args.use_case, args.output, args.system, args.update, link_system=not args.no_link)
     else:
         cmd_link(args.system, system, args.link)
 
