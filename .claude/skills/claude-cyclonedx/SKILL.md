@@ -19,6 +19,10 @@ diagram + .md ──▶ [1] system BOM (JSON) ──▶ [2] TM-BOM per use case 
 
 People setting this up for the first time should read `.bob/skills/cyclonedx/GETTING-STARTED.md`; this file is for the assistant.
 
+Two placeholders appear in the commands in this file and in the workflows:
+
+- **`python`** means the interpreter in rule 9: normally `.venv/bin/python` on macOS and Linux or `.venv\Scripts\python.exe` on Windows, and `python3` if there is no virtual environment on macOS or Linux. Do not run a bare `python` without checking that it exists.
+- **`<scratch>`** means a folder outside the repository for output the user has not asked to keep: one the user names, or else a new folder under the system temporary directory (`$TMPDIR` or `/tmp` on macOS and Linux, `%TEMP%` on Windows). Never create a scratch folder inside the repository.
 
 | The user wants to… | Read and follow |
 |---|---|
@@ -42,7 +46,7 @@ Read the workflow file in full before starting, and follow its steps in order. P
 6. **Properties:** names under `cdx:` must come from the registered [CycloneDX property taxonomy](https://github.com/CycloneDX/cyclonedx-property-taxonomy); the AI/ML namespace is copied in `.bob/skills/cyclonedx/cyclonedx-property-taxonomy/ai-ml.md`. Working-group properties use the `lfai:` prefix. Never invent `cdx:` names.
 7. **Component identity:** to give a component a Package URL, use `identifiers: [{ "party": "<party refId>", "identities": [{ "scheme": "purl", "value": "pkg:…" }] }]`. For purl syntax, read `.bob/skills/purl/SKILL.md`.
 8. **No speculation:** confirm fields and enum values from the schema. Confirm CAPEC, NIST SP 800-53, CSA AICM and NIST SP 800-30 IDs against `subgroups/use-cases-and-threat-models/reference_files/`, and CWE, MITRE ATT&CK, MITRE ATLAS and OWASP catalogue items against `.bob/skills/cyclonedx/reference/catalogues/` (search them with grep). The validator rejects an ID that is not in its file. Never present an unconfirmed ID as checked, and do not guess.
-9. **Python:** run the scripts with a Python 3.9+ that has the packages in `.bob/skills/cyclonedx/scripts/requirements.txt` installed, normally the repository's `.venv` (`.venv/bin/python` on macOS and Linux, `.venv\Scripts\python.exe` on Windows). On macOS and Linux there may be no `python` command outside a virtual environment; use `python3`.
+9. **Python:** run the scripts with a Python 3.9+ that has the packages in `.bob/skills/cyclonedx/scripts/requirements.txt` installed, normally the repository's `.venv` (`.venv/bin/python` on macOS and Linux, `.venv\Scripts\python.exe` on Windows). On macOS and Linux there may be no `python` command outside a virtual environment; use `python3`. Every `python` in this skill's commands means this interpreter.
 10. **Validate before you present:** run `validate_bom.py` and fix every error. If `jsonschema` is not installed, install it into a virtual environment (`.bob/skills/cyclonedx/GETTING-STARTED.md`, section 1; a bare `pip install` into the system Python is refused on many Linux systems). If you cannot install it, run with `--no-schema` and tell the user that schema validation did not run.
 
 ## Do not read the bundled schema whole
@@ -51,7 +55,7 @@ Read the workflow file in full before starting, and follow its steps in order. P
 
 - `.bob/skills/cyclonedx/reference/system-schema.md` is the generated field reference for the system modules (`blueprint`, `usecase`, `definitions`, `inventories`, `component`, `party`).
 - `.bob/skills/cyclonedx/reference/tm-schema.md` is the generated field reference for the threat-model modules (`threat`, `control`, `risk`, `weakness`, `standard`).
-- `python .bob/skills/cyclonedx/scripts/schema_tool.py modules` lists all 34 modules, `outline <module>:<object>` prints one object's fields and enums, and `extract <module>:<object> -o <file>` writes a standalone schema for one module (write it to a scratch folder, not into the repository; `-o -` prints it).
+- `python .bob/skills/cyclonedx/scripts/schema_tool.py modules` lists all 34 modules, `outline <module>:<object>` prints one object's fields and enums, and `extract <module>:<object> -o <file>` writes a standalone schema for one module (write it to `<scratch>`, not into the repository; `-o -` prints it).
 - Use Grep on the reference files when you need one enum value or field.
 
 ## Working in Claude Code
