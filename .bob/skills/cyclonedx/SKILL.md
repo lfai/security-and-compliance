@@ -80,6 +80,6 @@ The scripts need Python 3.9 or later. `validate_bom.py` also needs the packages 
 
 ## Reminders
 
-- Ask questions with `ask_followup_question`, and ask before adding a serial number to a system BOM in place (`--assign-serial`). Linking the system BOM to each TM-BOM is the default: the slicer adds the system BOM's `threat-model` links when it writes a TM-BOM, without asking. Tell the user it did; pass `--no-link` only if they say the system BOM must not be edited.
+- Ask questions with `ask_followup_question`, and ask before adding a serial number to a system BOM in place (`--assign-serial`). Linking the system BOM to each TM-BOM is the default: the slicer adds the system BOM's `threat-model` links when it writes a TM-BOM, without asking. Tell the user it did. If they say the system BOM must not be edited, slice from a copy of it, so the links go into the copy, and say so.
 - Run scripts with `execute_command` from the repository root.
 - Never present a BOM that has not been through `validate_bom.py`, and report its result.

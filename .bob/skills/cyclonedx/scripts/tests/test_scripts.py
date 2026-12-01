@@ -147,16 +147,12 @@ def test_update_refreshes_the_system_link_in_place(tmp_path):
     assert threat_model_links(load(sys_path)) == [u.replace(f"{serial}/1", f"{serial}/2") for u in before]
 
 
-def test_no_link_leaves_the_system_bom_untouched(tmp_path):
+def test_slicer_cannot_skip_the_system_link(tmp_path):
     sys_path, tm_path = system_copy(tmp_path), tmp_path / "tm.json"
     before = open(sys_path, encoding="utf-8").read()
     code, out = run("slice_use_case.py", sys_path, "--use-case", UC_1B, "-o", tm_path, "--no-link")
-    assert code == 0 and "Not linked" in out, out
-    assert open(sys_path, encoding="utf-8").read() == before
-    code, out = run("validate_bom.py", tm_path, "--system", sys_path)
-    assert code == 1 and "no top-level externalReferences entry of type 'threat-model'" in out
-    assert run("slice_use_case.py", sys_path, "--link", tm_path)[0] == 0
-    assert run("validate_bom.py", tm_path, "--system", sys_path)[0] == 0
+    assert code == 2 and "--no-link" in out, out
+    assert open(sys_path, encoding="utf-8").read() == before and not tm_path.exists()
 
 
 def test_slice_to_stdout_links_nothing(tmp_path):

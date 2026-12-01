@@ -27,10 +27,9 @@ Usage:
       serialNumber, bumps its version, and carries over its threats, controls,
       risks, weaknesses, standards and attacker parties. Refreshes the system
       BOM's link to it so it names the new version.
-  slice_use_case.py SYSTEM.json --use-case usecase:x -o TM.json --no-link
-      Either of the above, but leave the system BOM untouched (for a system
-      BOM you may not edit). The validator reports the missing link until it
-      is added with --link.
+      The system BOM and its TM-BOMs always link both ways. To leave a system
+      BOM you may not edit untouched, slice from a copy of it: the copy gets
+      the links.
   slice_use_case.py SYSTEM.json --link TM.json
       Add (or refresh) a `threat-model` external reference in the system BOM,
       in place, pointing at the TM-BOM's serialNumber and version.
@@ -375,7 +374,7 @@ TM_CONTENT = ("threats", "controls", "risks", "vulnerabilities", "annotations")
 TM_DEFINITIONS = ("weaknesses", "standards", "requirements", "businessObjectives")
 
 
-def cmd_slice(system, use_case_ref, out_path, system_path, update=False, link_system=True):
+def cmd_slice(system, use_case_ref, out_path, system_path, update=False):
     if out_path == "-":
         out_path = None  # '-' means standard output
     if not serial_uuid(system):
@@ -480,13 +479,9 @@ def cmd_slice(system, use_case_ref, out_path, system_path, update=False, link_sy
                   "(empty arrays are valid but add noise).", file=sys.stderr)
         else:
             print(f"Updated in place: serialNumber kept, version {tm['version']}.", file=sys.stderr)
-        if link_system:
-            entry = link_system_to_tm(system_path, system, tm, out_path)
-            print(f"Linked {system_path} -> {entry['url']} (system BOM edited in place; its version is unchanged).",
-                  file=sys.stderr)
-        else:
-            print(f"Not linked: {system_path} has no threat-model link to this version of the TM-BOM. "
-                  f"Add one with --link {out_path}.", file=sys.stderr)
+        entry = link_system_to_tm(system_path, system, tm, out_path)
+        print(f"Linked {system_path} -> {entry['url']} (system BOM edited in place; its version is unchanged).",
+              file=sys.stderr)
     else:
         sys.stdout.write(text)
 
@@ -533,8 +528,6 @@ def main(argv=None):
     p.add_argument("-o", "--output", help="output file for --use-case (default: stdout)")
     p.add_argument("--update", action="store_true",
                    help="with --use-case -o EXISTING: re-slice in place, keeping serialNumber and threat content")
-    p.add_argument("--no-link", action="store_true",
-                   help="with --use-case -o: do not add the threat-model link to the system BOM")
     args = p.parse_args(argv)
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -546,7 +539,7 @@ def main(argv=None):
     elif args.assign_serial:
         cmd_assign_serial(args.system, system)
     elif args.use_case:
-        cmd_slice(system, args.use_case, args.output, args.system, args.update, link_system=not args.no_link)
+        cmd_slice(system, args.use_case, args.output, args.system, args.update)
     else:
         cmd_link(args.system, system, args.link)
 

@@ -43,7 +43,7 @@ python .bob/skills/cyclonedx/scripts/slice_use_case.py <system>.json --use-case 
 
 The script refuses to overwrite an existing file; see "Regenerating" below to update one. This writes the system slice, the BOM-Links to the system BOM, metadata properties naming the system BOM and use case, and empty `threats`, `controls` and `risks` sections. It also adds the TM-BOM's `threat-model` link to the system BOM, in place. Tell the user the system BOM was edited this way when you report. Do not hand-write the slice: the script cuts it the same way every time.
 
-If the system BOM must not be edited at all (for example, it belongs to someone else), pass `--no-link` and tell the user the link is missing. The validator reports it as an error until someone adds it with `slice_use_case.py <system>.json --link <tm-bom>.json`.
+The system BOM and each TM-BOM must link to each other; the validator reports a missing link in either direction as an error. If the system BOM must not be edited at all (for example, it belongs to someone else), copy it and slice from the copy, so the links go into the copy, and tell the user which file holds them.
 
 ## Step 3: Identify threats
 
