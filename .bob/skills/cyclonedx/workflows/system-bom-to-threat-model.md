@@ -13,11 +13,13 @@ CycloneDX 2.0 has two kinds of reference, and they are not interchangeable:
 | In-document | the target's `refId`, for example `component:local-ide` | every `affects`, `mitigations`, `appliesTo`, `source`, `boundary`, `threats`, … field in the threat, risk and control modules |
 | BOM-Link | `urn:cdx:<serial-uuid>/<version>` (a document) or `urn:cdx:<serial-uuid>/<version>#<refId>` (an element) | `externalReferences[].url`, component references, weakness references, and a few others. **Not** in threat, risk or control reference fields; the schema rejects `urn:cdx:` there. |
 
-A TM-BOM therefore carries a **system slice**: copies of the system BOM's components, actors, zones, boundaries, flows and relationships that the use case exercises, **under the same refIds**. Threats reference those refIds locally, and the links back are:
+A TM-BOM therefore carries a **system slice**: copies of the system BOM's components, actors, zones, boundaries, flows and relationships that the use case exercises, **under the same refIds**. Threats reference those refIds locally. The system BOM and each TM-BOM always link to each other:
 
-1. Top level: `externalReferences: [{ "type": "bom", "url": "urn:cdx:<system-serial>/<system-version>" }]`.
-2. Each sliced component: `externalReferences: [{ "type": "bom", "url": "urn:cdx:<system-serial>/<system-version>#<component refId>" }]`.
-3. Optionally, in the other direction, the system BOM gets `externalReferences: [{ "type": "threat-model", "url": "urn:cdx:<tm-serial>/<tm-version>" }]`.
+1. TM-BOM, top level: `externalReferences: [{ "type": "bom", "url": "urn:cdx:<system-serial>/<system-version>" }]`.
+2. TM-BOM, each sliced component: `externalReferences: [{ "type": "bom", "url": "urn:cdx:<system-serial>/<system-version>#<component refId>" }]`.
+3. System BOM, top level, one entry per TM-BOM: `externalReferences: [{ "type": "threat-model", "url": "urn:cdx:<tm-serial>/<tm-version>" }]`.
+
+The slicer writes all three. Adding link 3 edits the system BOM in place, but it changes nothing else in it and does not bump its version, so the TM-BOMs' links to it stay current. The validator reports a missing link in either direction as an error, and a link to an older version as a warning.
 
 The same refId means the same element in both documents. Never rename or re-describe a sliced element in the TM-BOM; change the system BOM and regenerate the slice instead.
 
@@ -39,7 +41,9 @@ python .bob/skills/cyclonedx/scripts/slice_use_case.py <system>.json --list
 python .bob/skills/cyclonedx/scripts/slice_use_case.py <system>.json --use-case usecase:<id> -o <name>.tm-bom.<use-case-id>.json
 ```
 
-The script refuses to overwrite an existing file; see "Regenerating" below to update one. This writes the system slice, the BOM-Links, metadata properties naming the system BOM and use case, and empty `threats`, `controls` and `risks` sections. Do not hand-write the slice: the script cuts it the same way every time.
+The script refuses to overwrite an existing file; see "Regenerating" below to update one. This writes the system slice, the BOM-Links to the system BOM, metadata properties naming the system BOM and use case, and empty `threats`, `controls` and `risks` sections. It also adds the TM-BOM's `threat-model` link to the system BOM, in place. Tell the user the system BOM was edited this way when you report. Do not hand-write the slice: the script cuts it the same way every time.
+
+If the system BOM must not be edited at all (for example, it belongs to someone else), pass `--no-link` and tell the user the link is missing. The validator reports it as an error until someone adds it with `slice_use_case.py <system>.json --link <tm-bom>.json`.
 
 ## Step 3: Identify threats
 
@@ -190,7 +194,7 @@ python .bob/skills/cyclonedx/scripts/validate_bom.py <tm-bom>.json --system <sys
 ```
 
 It checks, as **errors**:
-- the schema (including formats such as `date-time`), local references, BOM-Links, and that every sliced element is identical to its system BOM counterpart (apart from the back-links the slicer adds and the lists it trims or removes);
+- the schema (including formats such as `date-time`), local references, BOM-Links, that the TM-BOM and the system BOM link to each other, and that every sliced element is identical to its system BOM counterpart (apart from the back-links the slicer adds and the lists it trims or removes);
 - that every CAPEC, CWE, ATT&CK, ATLAS, NIST 800-53, AICM and NIST 800-30 ID exists in its reference file, including IDs in `lfai:mitigates` and the rationale properties, and that NIST 800-30 IDs are of the right kind;
 - that catalogue citations and not-applicable annotations name a real catalogue item;
 - that every `lfai:` property name is in the policy file, with a valid value where the policy defines one (`lfai:control-tier`, `lfai:lifecycle`, `lfai:aicm-parent`);
@@ -207,7 +211,13 @@ It checks, as **warnings** (errors with `--strict`):
 
 It cannot check SPDX licence IDs or the crypto and behaviour taxonomies offline, and it cannot judge whether a not-applicable reason is sound; that needs human review. Fix every error, and every warning you can. Remove `threats`, `controls` or `risks` arrays that you left empty.
 
-If the user wants links in both directions, run `python .bob/skills/cyclonedx/scripts/slice_use_case.py <system>.json --link <tm-bom>.json` for each TM-BOM. It edits the system BOM in place, so ask first. Then validate the system BOM with `--linked <tm-bom>.json`.
+Then validate the system BOM against all of its TM-BOMs, which checks the links from its side:
+
+```
+python .bob/skills/cyclonedx/scripts/validate_bom.py <system>.json --linked <tm-bom-1>.json --linked <tm-bom-2>.json
+```
+
+If you bump a TM-BOM's `version` yourself, refresh the system BOM's link to it with `python .bob/skills/cyclonedx/scripts/slice_use_case.py <system>.json --link <tm-bom>.json`.
 
 Report, for each TM-BOM, using the validator's output and `--report-json` file rather than counting by hand:
 - the file, its serialNumber, and the use case it covers;
@@ -243,4 +253,4 @@ When the system BOM changes, bump its `version`, then re-slice each existing TM-
 python .bob/skills/cyclonedx/scripts/slice_use_case.py <system>.json --use-case usecase:<id> -o <tm-bom>.json --update
 ```
 
-`--update` keeps the TM-BOM's `serialNumber`, bumps its `version`, and carries over its threats, controls, risks, weaknesses, standards and attacker parties. It reports flows that were added or removed, so you can review threats on removed flows; it refuses to write if a threat now references an element that is no longer in the slice. If the system BOM links back to the TM-BOM, rerun `--link` to refresh the version, then validate. A BOM-Link to an older version is reported as a warning, so you can find stale TM-BOMs. Then rerun `tm_to_markdown.py` (Step 8) so the threat table matches.
+`--update` keeps the TM-BOM's `serialNumber`, bumps its `version`, and carries over its threats, controls, risks, weaknesses, standards and attacker parties. It reports flows that were added or removed, so you can review threats on removed flows; it refuses to write if a threat now references an element that is no longer in the slice. It also refreshes the system BOM's link to the TM-BOM so it names the new version. Then validate both documents (Step 7). A BOM-Link to an older version is reported as a warning, so you can find stale TM-BOMs. Then rerun `tm_to_markdown.py` (Step 8) so the threat table matches.
