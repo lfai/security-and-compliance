@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="bom-viewer: build_viewer.py">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-src 'self' file:">
+<title>CycloneDX BOM viewer</title>
+<!-- Built by build_viewer.py from src/shell.html. Edit the files in src/ and rebuild; do not edit bom-viewer.html. -->
+<script>
+// Map mode. The viewer shows the map in a frame that loads this same file as
+// bom-viewer.html?map=N. In that frame, this script waits for the map page from
+// the viewer and writes it over this document. The map then has a real file
+// address, so its "#..." view links work in every browser. This script declares
+// no global names, because the map's own script declares its names in the same window.
+if (window.parent !== window && /^\?map(=|&|$)/.test(location.search)) {
+  window.__bomViewerMapMode = true;
+  document.documentElement.style.visibility = "hidden";
+  window.addEventListener("message", function onPage(ev) {
+    // Take the page only from the viewer itself. On a web server, any site could frame
+    // this file as ?map=1 and send it a page to write, so the sender must be on this origin.
+    // From a file, every origin is "null", but no website can frame a file. (A page served
+    // sandboxed is "null" too, and script written into it cannot reach the server's origin.)
+    if (location.protocol !== "file:" && location.origin !== "null" && ev.origin !== location.origin) return;
+    if (ev.source !== window.parent || !ev.data || ev.data.bomViewer !== true || ev.data.type !== "page") return;
+    window.removeEventListener("message", onPage);
+    document.open();
+    document.write(ev.data.page);
+    document.close();
+  });
+  window.addEventListener("DOMContentLoaded", function () {
+    // `run` is this load's "?map=N". The viewer sends the page only to the load it asked for.
+    window.parent.postMessage({ bomViewer: true, type: "ready", run: location.search }, "*");
+  });
+}
+</script>
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --text: #1b1f24; --muted: #5b6470;
+  --border: #d9dde3; --accent: #2457c5; --accent-text: #ffffff; --focus: #2457c5;
+  --err: #b3261e; --err-bg: #fbe9e7; --warn: #8a5a00; --warn-bg: #fff4d6; --info: #3c5a85; --info-bg: #e8eef8;
+  --ok: #1f7a3f; --c-system: #2f6fd6; --c-threat: #c4372b;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111418; --surface: #191d23; --surface-2: #222730; --text: #e6e9ee; --muted: #9aa3af;
+    --border: #323946; --accent: #7aa2ff; --accent-text: #0d1117; --focus: #7aa2ff;
+    --err: #ff8a80; --err-bg: #3a1d1b; --warn: #ffcc66; --warn-bg: #352a12; --info: #9dbcf0; --info-bg: #1c2638;
+    --ok: #6fd18c; --c-system: #6f9eff; --c-threat: #ff7a6e;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111418; --surface: #191d23; --surface-2: #222730; --text: #e6e9ee; --muted: #9aa3af;
+  --border: #323946; --accent: #7aa2ff; --accent-text: #0d1117; --focus: #7aa2ff;
+  --err: #ff8a80; --err-bg: #3a1d1b; --warn: #ffcc66; --warn-bg: #352a12; --info: #9dbcf0; --info-bg: #1c2638;
+  --ok: #6fd18c; --c-system: #6f9eff; --c-threat: #ff7a6e;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, .btn { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 8px 20px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.bar h1 { font-size: 15px; margin: 0; white-space: nowrap; }
+.bar .spacer { flex: 1; }
+.files { display: flex; flex-wrap: wrap; gap: 6px; order: 9; flex-basis: 100%; }
+.files:empty { display: none; }
+.file { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 4px 1px 9px; background: var(--surface-2); font-size: 12.5px; max-width: 520px; }
+.file .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.file .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .role { color: var(--muted); white-space: nowrap; }
+.file button { border: 0; background: none; cursor: pointer; color: var(--muted); border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; font-size: 15px; }
+.file button:hover { background: var(--border); color: var(--text); }
+.status { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 3px 12px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#messages:empty { display: none; }
+#messages { padding: 8px 20px 0; display: grid; gap: 6px; }
+.msg { border-radius: 8px; padding: 6px 12px; font-size: 13.5px; display: flex; gap: 10px; align-items: baseline; }
+.msg.error { color: var(--err); background: var(--err-bg); }
+.msg.info { color: var(--info); background: var(--info-bg); }
+.msg button { margin-left: auto; border: 0; background: none; color: inherit; cursor: pointer; font-size: 15px; }
+.stage { flex: 1; min-height: 0; position: relative; }
+#view { display: block; width: 100%; height: 100%; border: 0; }
+#view[hidden], #empty[hidden] { display: none; }
+#empty { height: 100%; overflow: auto; padding: 40px 20px; }
+.drop { max-width: 760px; margin: 0 auto; background: var(--surface); border: 2px dashed var(--border); border-radius: 12px; padding: 32px 36px; }
+.drop h2 { font-size: 18px; margin: 0 0 8px; }
+.drop p { margin: 0 0 12px; color: var(--muted); }
+.drop ul { margin: 0 0 16px; padding-left: 20px; color: var(--muted); }
+.drop li { margin: 3px 0; }
+.drop code { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; font-size: 12.5px; }
+body.dragging .stage::after { content: "Drop the BOM files to add them"; position: absolute; inset: 10px; display: flex; align-items: center; justify-content: center;
+  border: 3px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--bg) 85%, transparent); color: var(--accent); font-size: 18px; font-weight: 600; pointer-events: none; }
+body.dragging .drop { border-color: var(--accent); }
+.views { display: inline-flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.views[hidden] { display: none; }
+.views button { border: 0; background: var(--surface-2); padding: 3px 14px; cursor: pointer; font-size: 13px; }
+.views button + button { border-left: 1px solid var(--border); }
+.views button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); }
+.views .n { opacity: .8; font-size: 12px; margin-left: 5px; }
+.views .n:empty { display: none; }
+code { font-family: ui-monospace, "Cascadia Code", "SF Mono", Consolas, monospace; font-size: 12.5px; }
+a { color: var(--accent); }
+.linkbtn { border: 0; background: none; padding: 0; color: var(--accent); cursor: pointer; text-align: left; font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: 12.5px; }
+.linkbtn:hover { text-decoration: underline; }
+#threats { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: auto; padding: 14px 20px 12px; background: var(--bg); }
+#view.behind { visibility: hidden; }
+#threats[hidden] { display: none; }
+.tv-tools { flex: none; display: grid; gap: 8px; margin-bottom: 10px; }
+.tv-tools[hidden], .tv-about[hidden], .tv-empty[hidden] { display: none; }
+.tv-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.tv-row .spacer { flex: 1; }
+.tv-search { flex: 0 1 420px; min-width: 220px; font: inherit; padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+.tv-count { color: var(--muted); font-size: 12.5px; }
+.tv-facets { display: grid; gap: 6px; }
+.tv-group { display: flex; gap: 8px; align-items: flex-start; }
+.tv-group-items { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.tv-group-label { color: var(--muted); font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; flex: none; width: 72px; line-height: 24px; }
+.tv-facet { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 1px 10px; cursor: pointer; font-size: 12.5px; }
+.tv-facet:hover { border-color: var(--accent); }
+.tv-facet.on { border-color: var(--accent); background: var(--info-bg); }
+.tv-facet .tv-n { background: var(--accent); color: var(--accent-text); border-radius: 999px; padding: 0 6px; font-size: 11px; font-weight: 600; }
+.tv-facet .caret { color: var(--muted); font-size: 10px; }
+.tv-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tv-chips:empty { display: none; }
+.tv-chip { display: inline-flex; align-items: center; gap: 2px; border-radius: 999px; padding: 0 2px 0 10px; background: var(--info-bg); color: var(--info); font-size: 12.5px; max-width: 520px; }
+.tv-chip .k { font-weight: 600; white-space: nowrap; }
+.tv-chip button { border: 0; background: none; color: inherit; cursor: pointer; border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; font-size: 15px; flex: none; }
+.tv-chip button:hover { background: var(--border); }
+.tv-panel { position: absolute; z-index: 5; width: 340px; max-width: calc(100% - 16px); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 24px rgb(0 0 0 / .18); padding: 10px; display: grid; gap: 8px; }
+.tv-panel-head { font-weight: 600; }
+.tv-panel input[type="search"] { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text); }
+.tv-options { max-height: 320px; overflow: auto; display: grid; gap: 1px; }
+.tv-option { display: flex; gap: 8px; align-items: baseline; padding: 3px 4px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.tv-option[hidden] { display: none; }
+.tv-option:hover { background: var(--surface-2); }
+.tv-option .v { flex: 1; overflow-wrap: anywhere; }
+.tv-option .n { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+.tv-option.zero .v { color: var(--muted); }
+.tv-panel-foot { display: flex; gap: 8px; align-items: center; }
+.tv-panel-foot .spacer, .tv-hint { flex: 1; }
+.tv-hint { color: var(--muted); font-size: 12px; }
+.tv-tablewrap { flex: 1 0 auto; height: 0; min-height: min(420px, 75vh); overflow: auto; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.tv-table { border-collapse: separate; border-spacing: 0; font-size: 13px; min-width: 100%; }
+.tv-table th, .tv-table td { text-align: left; vertical-align: top; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+.tv-table thead th { position: sticky; top: 0; z-index: 3; background: var(--surface-2); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.tv-table thead th.side-control { color: var(--c-system); }
+.tv-table td.wide { min-width: 220px; max-width: 420px; }
+.tv-table td.side-control { background: color-mix(in srgb, var(--c-system) 5%, transparent); }
+.tv-table td.id { min-width: 140px; max-width: 200px; }
+.tv-table td.id .linkbtn, .tv-table td.id code { overflow-wrap: anywhere; }
+.tv-table td.pin { position: sticky; left: 0; z-index: 2; background: var(--surface); box-shadow: 1px 0 0 var(--border); }
+.tv-table thead th.pin { left: 0; z-index: 4; box-shadow: 1px 0 0 var(--border); }
+.tv-table td code { overflow-wrap: anywhere; }
+.tv-table tr.tv-more td { color: var(--muted); text-align: center; padding: 14px; }
+.tv-sort { border: 0; background: none; padding: 0; cursor: pointer; font: inherit; color: inherit; font-weight: 600; text-align: left; }
+.tv-sort:hover { color: var(--text); }
+.tv-none, .tv-empty p { color: var(--muted); padding: 12px; margin: 0; }
+.tv-about { flex: none; max-height: 40%; overflow: auto; margin-top: 10px; color: var(--muted); }
+.tv-about summary { cursor: pointer; color: var(--text); font-weight: 600; }
+.tv-about p { margin: 8px 0; }
+.tv-about ul { margin: 0; padding-left: 20px; }
+.tv-about li { margin: 6px 0; }
+.tv-about .lic { font-size: 12px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>CycloneDX BOM viewer</h1>
+  <div class="views" id="views" role="group" aria-label="View" hidden>
+    <button type="button" id="show-map" aria-pressed="true">Map</button>
+    <button type="button" id="show-threats" aria-pressed="false">Threats<span class="n" id="threat-count"></span></button>
+  </div>
+  <span class="status" id="status" role="status"></span>
+  <span class="spacer"></span>
+  <div class="files" id="files" aria-label="Loaded BOMs"></div>
+  <label class="btn primary">Add BOMs<input type="file" id="pick" class="sr-only" multiple accept=".json,application/json"></label>
+  <button class="btn" type="button" id="download" disabled title="Save the map as one HTML file that opens in any browser, without this viewer">Download HTML</button>
+  <button class="btn" type="button" id="clear" disabled>Clear</button>
+</header>
+<div id="messages" aria-live="polite"></div>
+<div class="stage">
+  <div id="empty">
+    <div class="drop">
+      <h2>Load a system BOM and its threat-model BOMs</h2>
+      <p>Drop the CycloneDX 2.0 JSON files on this page, or select <b>Add BOMs</b>. Add one system BOM and any number of threat-model BOMs. You can add or remove files at any time, and the map updates.</p>
+      <p>The <b>Map</b> shows the BOMs in three views:</p>
+      <ul>
+        <li><b>Documents</b>: each BOM, the BOM-Links between them, every problem found, and which element types reference which.</li>
+        <li><b>Elements</b>: every declared element, where it is declared, what it references and what references it, across all loaded BOMs.</li>
+        <li><b>Schema</b>: every object in the CycloneDX 2.0 schema and its reference fields.</li>
+      </ul>
+      <p><b>Threats</b> shows the threats and controls of the threat-model BOMs in one table, with a search box and filters.</p>
+      <p>The files stay on this computer. The page reads them in the browser and sends nothing over the network.</p>
+    </div>
+  </div>
+  <iframe id="view" title="BOM map" hidden></iframe>
+  <div id="threats" hidden></div>
+</div>
+<script type="application/json" id="schema-data">__SCHEMA_JSON__</script>
+<script type="application/json" id="template-data">__TEMPLATE_JSON__</script>
+<script type="application/json" id="catalogue-data">__CATALOGUES_JSON__</script>
+<script>
+/*__ANALYSIS_JS__*/
+</script>
+<script>
+/*__THREATS_JS__*/
+</script>
+<script>
+/*__THREATS_UI_JS__*/
+</script>
+<script>
+/*__APP_JS__*/
+</script>
+</body>
+</html>
