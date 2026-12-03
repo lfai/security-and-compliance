@@ -5,10 +5,15 @@ The viewer is one offline HTML file. This script puts these parts into
 src/shell.html:
 
   src/analysis.js   the JavaScript port of the visualise_bom.py analysis
-  src/app.js        loading files, and showing the map
+  src/threats.js    the JavaScript port of the tm_to_markdown.py threat and
+                    control rows, joined into one table
+  src/threats-ui.js the Threats view: the table, its search and its filters
+  src/app.js        loading files, and showing the map and the Threats view
   the page template .bob/skills/cyclonedx/scripts/visualise_bom.html, which
                     the viewer fills with data, exactly as visualise_bom.py does
   the schema        .bob/skills/cyclonedx/schema/2.0/cyclonedx-2.0-bundled.schema.json
+  the catalogues    .bob/skills/cyclonedx/reference/catalogues/, read by tm_checks.py,
+                    with the titles and links the threat table shows
 
 Run it again after a change to any of these files, and commit the result.
 tests/test_bom_viewer.py fails while bom-viewer.html is out of date.
@@ -33,7 +38,9 @@ SKILL_SCRIPTS = os.path.join(REPO, ".bob", "skills", "cyclonedx", "scripts")
 TEMPLATE = os.path.join(SKILL_SCRIPTS, "visualise_bom.html")
 SCHEMA = os.path.join(REPO, ".bob", "skills", "cyclonedx", "schema", "2.0", "cyclonedx-2.0-bundled.schema.json")
 OUTPUT = os.path.join(HERE, "bom-viewer.html")
-MARKERS = ("/*__ANALYSIS_JS__*/", "/*__APP_JS__*/", "__SCHEMA_JSON__", "__TEMPLATE_JSON__")
+MARKERS = ("/*__ANALYSIS_JS__*/", "/*__THREATS_JS__*/", "/*__THREATS_UI_JS__*/", "/*__APP_JS__*/",
+           "__SCHEMA_JSON__", "__TEMPLATE_JSON__", "__CATALOGUES_JSON__")
+META_FIELDS = ("name", "edition", "source", "licence")
 
 
 def read_text(path):
@@ -56,6 +63,24 @@ def embed_script(path):
     return text
 
 
+def catalogues():
+    """The catalogue titles and links, read the same way as tm_to_markdown.Catalogues reads them.
+
+    Returns {"meta": {key: {name, edition, source, licence}}, "items": {key: {id: [title, url]}}}.
+    The licence text goes with the data, because the catalogue licences require it in every copy.
+    """
+    sys.path.insert(0, SKILL_SCRIPTS)
+    import tm_checks  # noqa: E402
+
+    meta = tm_checks.References().catalogue_meta
+    items = {}
+    for key, m in meta.items():
+        path = os.path.join(tm_checks.CATALOGUE_DIR, m.get("file", ""))
+        if os.path.exists(path):
+            items[key] = {r["id"]: [r.get("title", ""), r.get("url", "")] for r in tm_checks._read_csv(path)}
+    return {"meta": {key: {f: m[f] for f in META_FIELDS if f in m} for key, m in meta.items()}, "items": items}
+
+
 def build():
     page = read_text(os.path.join(SRC, "shell.html"))
     for marker in MARKERS:
@@ -65,9 +90,12 @@ def build():
         schema = json.load(f)
     parts = {
         "/*__ANALYSIS_JS__*/": embed_script(os.path.join(SRC, "analysis.js")),
+        "/*__THREATS_JS__*/": embed_script(os.path.join(SRC, "threats.js")),
+        "/*__THREATS_UI_JS__*/": embed_script(os.path.join(SRC, "threats-ui.js")),
         "/*__APP_JS__*/": embed_script(os.path.join(SRC, "app.js")),
         "__SCHEMA_JSON__": embed_json(schema),
         "__TEMPLATE_JSON__": embed_json(read_text(TEMPLATE)),
+        "__CATALOGUES_JSON__": embed_json(catalogues()),
     }
     # Replace each marker once, in one pass, so text inside a part is never read as a marker.
     pattern = re.compile("|".join(re.escape(m) for m in MARKERS))

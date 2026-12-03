@@ -846,6 +846,8 @@ const BomAnalysis = (function () {
     docRole,
     useCaseOf,
     dumps,
+    // Python-semantics helpers, shared with threats.js.
+    py: { get, truthy, or, str, strip, cmp, hasOwn, isDict, WS },
   };
 })();
 

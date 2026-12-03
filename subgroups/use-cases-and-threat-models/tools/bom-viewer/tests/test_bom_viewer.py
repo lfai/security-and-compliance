@@ -3,9 +3,10 @@
 Run from the repository root:
     python -m pytest subgroups/use-cases-and-threat-models/tools/bom-viewer/tests -q
 
-The parity tests run src/analysis.js in Node.js and check that it writes the
-same page as visualise_bom.py for the same BOMs. They look for `node` on the
-PATH, then (on Windows) in WSL, and are skipped when neither has it.
+The parity tests run src/analysis.js and src/threats.js in Node.js. They check
+that the viewer writes the same map page as visualise_bom.py, and the same
+threat and control rows as tm_to_markdown.py, for the same BOMs. They look for
+`node` on the PATH, then (on Windows) in WSL, and are skipped when neither has it.
 """
 
 import copy
@@ -25,6 +26,8 @@ import build_viewer  # noqa: E402
 
 sys.path.insert(0, build_viewer.SKILL_SCRIPTS)
 
+import tm_checks  # noqa: E402
+import tm_to_markdown as tmd  # noqa: E402
 import visualise_bom as vb  # noqa: E402
 
 REPO = build_viewer.REPO
@@ -86,6 +89,64 @@ def broken_case(tmp_path):
             save(tmp_path / "twin.json", twin)]
 
 
+def edge_case_tm(tmp_path):
+    """The example TM-BOM, edited to reach each branch of the threat and control rows."""
+    tm = load(CASES["skill examples"][1])
+    bp = tm["blueprints"][0]
+    t = tm["threats"]
+    first = t["threats"][0]
+    first["description"] = "Line one | with <tags> & `ticks` [x]\r\n\n   line two é end   [a planted link](https://evil.example/steal) [script](javascript:alert(1))  "
+    first["affects"] += ["zone:internal", "actor:developer", "actor:remote-code-asst-agent",
+                         bp["boundaries"][0]["refId"], "no-such-element"]
+    first["mitigations"] += ["control:no-such-control", first["mitigations"][0]]
+    first["attackPatterns"] += ["attack-pattern:not-capec", "attack-pattern:unknown"]
+    first["weaknesses"] += [{"ref": "weakness:named"}, "weakness:unknown", {"ref": "weakness:no-such-cwe"}]
+    first["properties"] += [
+        {"name": "lfai:technique", "value": "AML.T0051"},
+        {"name": "lfai:technique", "value": "T1059"},
+        {"name": "lfai:technique", "value": "T9999"},
+        {"name": "lfai:catalogue-item", "value": "owasp-llm-top10:LLM01:2025"},
+        {"name": "lfai:catalogue-item", "value": "no-such-catalogue:X1"},
+        {"name": "lfai:cwe-rationale", "value": "CWE-494 : a second | reason"},
+        {"name": "lfai:capec-rationale", "value": "attack-pattern:not-capec: no CAPEC ID"},
+    ]
+    t["attackPatterns"].append({"refId": "attack-pattern:not-capec", "name": "Not in CAPEC"})
+    tm["definitions"]["weaknesses"] += [
+        {"refId": "weakness:named", "name": "A weakness with no CWE ID"},
+        {"refId": "weakness:no-such-cwe", "name": "Fallback title",
+         "identifiers": [{"scheme": "cwe", "value": "CWE-99999"}]},
+    ]
+    t["attackPaths"][0]["steps"][0]["technique"] = {"id": "AML.T0010"}
+    t["attackPaths"][0]["steps"][1]["technique"] = {"id": "AML.T0051"}
+    # A threat with no name, no scenario, an origin and no actor, and two risks that cite it by refId.
+    t["threats"].append({"refId": "threat:bare", "description": "Only a description.", "origin": "accidental",
+                         "categories": [{"taxonomy": "STRIDE", "category": "denial_of_service"},
+                                        {"taxonomy": "MAESTRO", "category": ""}],
+                         "affects": ["zone:external-saas", bp["flows"][1]["refId"]]})
+    # A threat with nothing but an ID.
+    t["threats"].append({"refId": "threat:empty"})
+    tm["risks"]["risks"].append({"refId": "risk:unrated", "relatedThreats": ["threat:bare"]})
+    tm["risks"]["risks"].append({"refId": "risk:rated", "name": "Rated | risk", "relatedThreats": ["threat:bare"],
+                                 "inherentRisk": {"impacts": [{"level": "minor"}, {"level": "major"}]},
+                                 "responses": [{"strategy": "mitigate"}, {"strategy": "accept"}]})
+    # A control with no category, tier or status, an unknown requirement, and no threats.
+    tm["controls"].append({"refId": "control:unused", "name": "Unused <control>",
+                           "satisfies": ["req:no-such-requirement", tm["controls"][0]["satisfies"][0]],
+                           "appliesTo": ["actor:developer", "no-such-element"]})
+    tm["controls"][0]["properties"] = [{"name": "lfai:control-tier", "value": "baseline"},
+                                       {"name": "lfai:control-tier", "value": "a | b"}]
+    return save(tmp_path / "tm-edge.json", tm)
+
+
+THREAT_CASES = [CASES["skill examples"][1]] + CASES["code assistant, system and two TM-BOMs"][1:]
+
+
+def python_rows(path):
+    doc = load(path)
+    return {"threats": tmd.threat_rows(doc, tmd.Index(doc), tmd.Catalogues(tm_checks.References())),
+            "controls": tmd.control_rows(doc, tmd.Index(doc))}
+
+
 def python_page(paths):
     schema = vb.Schema(vb.load_json(vb.DEFAULT_SCHEMA))
     bom = vb.analyse(paths, schema)
@@ -113,23 +174,59 @@ process.stdout.write("\n@@RESULT@@" + JSON.stringify(pages));
 """
 
 
-def js_pages(cases):
-    """Run src/analysis.js on each case: a list of (paths, docs as Python analysed them)."""
+THREAT_RUNNER = r"""
+const rows = REQ.cases.map((text) => BomThreats.markdownRows(JSON.parse(text), REQ.catalogues));
+process.stdout.write("\n@@RESULT@@" + JSON.stringify(rows));
+"""
+
+
+def run_node(scripts, req, runner):
+    """Run the named scripts from src/ with REQ set to `req`, and return what the runner prints."""
     cmd = node_command()
     if not cmd:
         pytest.skip("Node.js not found on the PATH or in WSL")
+    program = "".join(build_viewer.read_text(os.path.join(VIEWER, "src", s)) + "\n" for s in scripts)
+    program += "const REQ = " + json.dumps(req, ensure_ascii=False) + ";\n" + runner
+    proc = subprocess.run(cmd, input=program.encode("utf-8"), capture_output=True, timeout=300)
+    out = proc.stdout.decode("utf-8", errors="replace")
+    assert proc.returncode == 0 and "@@RESULT@@" in out, proc.stderr.decode("utf-8", errors="replace")[-3000:]
+    return json.loads(out.split("@@RESULT@@", 1)[1])
+
+
+def js_pages(cases):
+    """Run src/analysis.js on each case: a list of (paths, docs as Python analysed them)."""
     req = {
         "schema": build_viewer.read_text(build_viewer.SCHEMA),
         "template": build_viewer.read_text(build_viewer.TEMPLATE),
         "cases": [[{"name": d["name"], "path": d["path"], "text": build_viewer.read_text(p)}
                    for p, d in zip(paths, docs)] for paths, docs in cases],
     }
-    program = (build_viewer.read_text(os.path.join(VIEWER, "src", "analysis.js"))
-               + "\nconst REQ = " + json.dumps(req, ensure_ascii=False) + ";\n" + RUNNER)
-    proc = subprocess.run(cmd, input=program.encode("utf-8"), capture_output=True, timeout=300)
-    out = proc.stdout.decode("utf-8", errors="replace")
-    assert proc.returncode == 0 and "@@RESULT@@" in out, proc.stderr.decode("utf-8", errors="replace")[-3000:]
-    return json.loads(out.split("@@RESULT@@", 1)[1])
+    return run_node(["analysis.js"], req, RUNNER)
+
+
+def js_rows(paths):
+    """Run src/threats.js on each TM-BOM, with the catalogue data that the build embeds."""
+    req = {"catalogues": build_viewer.catalogues(), "cases": [build_viewer.read_text(p) for p in paths]}
+    return run_node(["analysis.js", "threats.js"], req, THREAT_RUNNER)
+
+
+LINK_RUNNER = r"""
+const table = BomThreats.buildTable([{ doc: JSON.parse(REQ.tm), name: "tm.json", docIndex: 0 }], REQ.catalogues);
+const links = [];
+const walk = (nodes) => nodes.forEach((n) => { if (n.t === "a") links.push(n.href); if (n.kids) walk(n.kids); });
+table.rows.forEach((r) => r.cells.forEach((c) => walk(BomThreats.parseCell(c))));
+const allowed = [...new Set(links)].filter((h) => BomThreats.linkAllowed(h, table.linkHosts));
+// What the table draws: displayNodes() gives the nodes that renderCell() turns into DOM.
+const shown = [], texts = [];
+const walkShown = (nodes) => nodes.forEach((n) => {
+  if (n.t === "a") shown.push(n.href);
+  if (n.t === "text") texts.push(n.v);
+  if (n.kids) walkShown(n.kids);
+});
+table.rows.forEach((r) => r.cells.forEach((c) => walkShown(BomThreats.displayNodes(c, table.linkHosts))));
+process.stdout.write("\n@@RESULT@@" + JSON.stringify({ links: [...new Set(links)], allowed, shown: [...new Set(shown)],
+  text: texts.join(""), hosts: [...table.linkHosts].sort() }));
+"""
 
 
 def first_difference(a, b):
@@ -149,6 +246,45 @@ def test_js_analysis_writes_the_same_page_as_visualise_bom(tmp_path):
         pytest.fail("the broken case raises no errors; the test no longer covers the problem paths")
     for name, page in zip(cases, js_pages(inputs)):
         assert page == expected[name], f"{name}: " + first_difference(expected[name], page)
+
+
+def test_js_threats_write_the_same_rows_as_tm_to_markdown(tmp_path):
+    paths = THREAT_CASES + [edge_case_tm(tmp_path)]
+    for path, got in zip(paths, js_rows(paths)):
+        want = python_rows(path)
+        name = os.path.basename(path)
+        for table in ("threats", "controls"):
+            assert len(got[table]) == len(want[table]), f"{name}: {table} row count"
+            for i, (w, g) in enumerate(zip(want[table], got[table])):
+                assert len(g) == len(w), f"{name}: {table} row {i}: cell count"
+                for j, (wc, gc) in enumerate(zip(w, g)):
+                    assert gc == wc, f"{name}: {table} row {i}, cell {j}:\n  python: {wc!r}\n  js:     {gc!r}"
+
+
+def test_edge_case_tm_reaches_each_branch(tmp_path):
+    rows = python_rows(edge_case_tm(tmp_path))
+    text = json.dumps(rows, ensure_ascii=False)
+    for needle in ("None (accidental)", "(unrated)", "impact minor, major", "`attack-pattern:unknown`",
+                   "A weakness with no CWE ID", "`weakness:unknown`", "CWE-99999 Fallback title",
+                   "`control:no-such-control`", "`req:no-such-requirement`", "ATLAS: ", "Boundary: ",
+                   "`no-such-element`", "no-such-catalogue: X1", "&lt;tags&gt;", "\\\\|", "<br>line two"):
+        assert needle in text, needle
+    assert rows["threats"][0][10] == "Yes" and rows["threats"][-1][10] == "No"
+
+
+def test_table_links_only_to_catalogue_sites(tmp_path):
+    """A TM-BOM can hold Markdown links in its text. The viewer links only to the catalogue sites."""
+    req = {"catalogues": build_viewer.catalogues(), "tm": build_viewer.read_text(edge_case_tm(tmp_path))}
+    got = run_node(["analysis.js", "threats.js"], req, LINK_RUNNER)
+    assert "https://evil.example/steal" in got["links"], "the planted link is no longer in the cells"
+    assert not any("javascript:" in h for h in got["links"]), "parseCell must not make a javascript: link"
+    blocked = set(got["links"]) - set(got["allowed"])
+    assert blocked == {"https://evil.example/steal"}, blocked
+    # The table draws the allowed links and shows the planted one as text with its address.
+    assert set(got["shown"]) == set(got["allowed"]) and got["shown"], got["shown"]
+    assert "a planted link (https://evil.example/steal)" in got["text"]
+    for host in ("capec.mitre.org", "cwe.mitre.org", "attack.mitre.org", "atlas.mitre.org"):
+        assert host in got["hosts"], host
 
 
 def test_broken_case_covers_each_problem_kind(tmp_path):
