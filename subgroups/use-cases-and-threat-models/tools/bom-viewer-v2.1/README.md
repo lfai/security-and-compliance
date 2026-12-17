@@ -26,8 +26,9 @@ You can add or remove files at any time, and the views update. Select **×** on 
 
 | Tab | Status | What it shows |
 |---|---|---|
-| Overview | Changed in v2.1 | Loaded files, use cases and threat totals, threats by STRIDE and MAESTRO layer, per-use-case donuts, architecture at a glance, framework heatmap, most frequent weaknesses, threats covered by framework. |
-| Architecture | Changed in v2.1 | The system drawn by zone, with trust boundaries in red. Boxes, flows and boundaries show how many threats affect them. A drop-down highlights the path of one use case. Details under the diagram include threats and mitigation controls. |
+| Overview | Changed in v2.1 | A summary: loaded files, use cases and threat totals, threats by STRIDE category and MAESTRO layer, and a table of the threats that miss a STRIDE or MAESTRO tag. Select a threat to see its details, or open the missing threats in the Threats page. |
+| Threats | New in v2.1 | One table of every threat, with its use case, STRIDE and MAESTRO tags, the items it affects and its mitigations. You can search it and filter it by use case, STRIDE category, MAESTRO layer or missing tag. Under the table: per-use-case donuts, the OWASP framework heatmap, the most frequent weaknesses and the threats covered by framework. |
+| Architecture | Changed in v2.1 | The system drawn by zone, with trust boundaries in red. Boxes, flows and boundaries show how many threats affect them. A drop-down highlights the path of one use case. When you select an item, tables under the diagram show Component, Threat and Mitigation, and Flow, Threat and Mitigation. |
 | Export | Changed in v2.1 | One row per threat, joined across the data sets, with a sideways-scrolling table. Download as CSV, or print. |
 | Explorer, Use cases, Heatmap, Risks, Standards | Greyed out ("soon") | Not reworked yet. The v2.0 versions are in `../bom-viewer-v2/`. |
 

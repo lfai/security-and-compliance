@@ -120,6 +120,14 @@ input[type=search], select { font: inherit; padding: 4px 8px; border: 1px solid 
 table.fh th.h { font-size: 11px; font-weight: 500; text-align: center; vertical-align: bottom; }
 table.fh td.h { text-align: center; }
 table.fh td:first-child, table.fh th:first-child { min-width: 230px; }
+.chip.tag { border-left: 4px solid #c6c6c6; background: var(--surface); }
+/* item | threat | mitigation tables under the architecture diagram, and the threats table */
+table.tri, table.th { min-width: 640px; }
+table.tri th, table.th th { background: var(--surface-2); }
+table.tri td.k { background: var(--surface-2); min-width: 200px; border-right: 1px solid var(--border); }
+table.tri td:nth-child(2), table.tri td:nth-child(3) { min-width: 220px; }
+table.th td:first-child { min-width: 260px; }
+.xscroll + h3, .xscroll + .panel { margin-top: 16px; }
 /* right-hand navigation and loaded files */
 #side { width: 170px; flex: none; overflow: auto; background: var(--surface); border-right: 1px solid var(--border); padding: 12px 10px; }
 #side h3 { margin: 0 0 8px 6px; }
@@ -194,7 +202,9 @@ svg text { font: 12px system-ui, sans-serif; fill: #1b1f24; }
       <p>Drop the CycloneDX 2.0 JSON files on this page, or select <b>Add BOMs</b>. Add one system BOM and any number of threat-model BOMs (TM-BOMs). You can add or remove files at any time, and the views update.</p>
       <p>The page joins the data sets, so you can select an item and follow it to its threats, controls, standard requirements and risks:</p>
       <ul>
-        <li><b>Overview</b>: the files loaded, the architecture at a glance, and the threats by STRIDE category and MAESTRO layer.</li>
+        <li><b>Overview</b>: the files loaded, the threat totals by use case, STRIDE category and MAESTRO layer, and the threats that miss a STRIDE or MAESTRO tag.</li>
+        <li><b>Threats</b>: every threat in one table you can filter, with what it affects and its mitigations.</li>
+        <li><b>Architecture</b>: the system by zone. Select a component or flow to see its threats and their mitigations.</li>
         <li>More pages are added to the navigation on the right as they are designed.</li>
       </ul>
       <p>The files stay on this computer. The page reads them in the browser and sends nothing over the network.</p>

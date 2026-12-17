@@ -172,6 +172,8 @@ if (!els["#app"].hidden) {
   }
   out.side = els["#side"]._h;
   V.overview(); out.overview = els["#main"]._h;
+  V.threats(); out.threats = els["#main"]._h;
+  out.archInfo = Object.fromEntries((REQ.arch || []).map((id) => [id, BomViews._test.archInfo(id)]));
   out.checks = BomViews._test.checks().map((c) => ({ title: c.title, ids: c.ids }));
   if (REQ.csv) { V.exportV(); out.export = els["#main"]._h; els["#csv"].onclick(); out.csv = globalThis.__csv; }
 }
@@ -185,9 +187,12 @@ def page_scripts():
     return re.findall(r"<script>(.*?)</script>", page, re.S)
 
 
-def run_page(files, csv=False):
-    """Load the files into the built page, as Add BOMs would, and report what it shows. Each call is a fresh page."""
-    return run_node([], {"scripts": page_scripts(), "files": files, "csv": csv}, PAGE_RUNNER, prefix=PAGE_STUB)
+def run_page(files, csv=False, arch=()):
+    """Load the files into the built page, as Add BOMs would, and report what it shows. Each call is a fresh page.
+
+    `arch` lists architecture item IDs: for each, the result has the details shown under the diagram when it is selected.
+    """
+    return run_node([], {"scripts": page_scripts(), "files": files, "csv": csv, "arch": list(arch)}, PAGE_RUNNER, prefix=PAGE_STUB)
 
 
 # ---------------------------------------------------------------- the build
@@ -291,7 +296,7 @@ def test_every_view_draws_the_loaded_bom():
     got = run_page(SAMPLE)
     assert got["appShown"] and not got["emptyShown"]
     assert got["status"] == "2 BOMs · 2 threats · 1 controls · 1 risks", got["status"]
-    assert set(got["views"]) == {"overview", "arch", "explorer", "usecase", "heat", "risks", "std", "exportV"}
+    assert set(got["views"]) == {"overview", "threats", "arch", "explorer", "usecase", "heat", "risks", "std", "exportV"}
     for name, v in got["views"].items():
         assert v == {"undef": False, "raw": False}, (name, v)
 
@@ -300,10 +305,13 @@ def test_overview_shows_the_files_and_only_designed_pages_are_in_the_navigation(
     got = run_page(SAMPLE)
     page = got["overview"]
     assert "Loaded files" in page and "system.json" in page and "tm.json" in page, page
-    assert "Architecture at a glance" in page and "Threats by STRIDE category" in page, page
-    assert "How the data connects" not in page and "Data checks" not in page, page
+    assert "Threat-modelling use cases" in page and "Threats by STRIDE category" in page and "Threats by MAESTRO layer" in page, page
+    assert "Threats missing a STRIDE or MAESTRO tag" in page, page
+    # The Overview is a summary: the detail panels are on the Threats page.
+    for moved in ("Architecture at a glance", "Threats covered by framework", "Most frequent weaknesses", "Data checks"):
+        assert moved not in page, moved
     side = got["side"]
-    assert 'data-tab="overview"' in side and 'aria-current="page"' in side, side
+    assert 'data-tab="overview"' in side and 'data-tab="threats"' in side and 'aria-current="page"' in side, side
     assert side.count("disabled") == 5, side
 
 
@@ -320,13 +328,13 @@ def test_export_names_the_owasp_and_atlas_items_and_keeps_their_licences():
     assert "CC BY-SA 4.0" in got["export"] and "Apache-2.0" in got["export"], got["export"]
 
 
-def test_overview_shows_framework_coverage_heatmap_and_weaknesses():
+def test_threats_page_shows_framework_coverage_heatmap_and_weaknesses():
     tm = tm_bom()
     tm["threats"]["threats"][0]["properties"] = [
         {"name": "lfai:catalogue-item", "value": "owasp-llm-top10:LLM01:2025"},
         {"name": "lfai:technique", "value": "AML.T0051"}]
     got = run_page([as_file("system.json", system_bom()), as_file("tm.json", tm)])
-    page = got["overview"]
+    page = got["threats"]
     assert "Threats covered by framework" in page and "MITRE ATLAS" in page, page
     assert "OWASP LLM Top 10 items by STRIDE category" in page and "LLM01:2025 Prompt Injection" in page, page
     assert "Most frequent weaknesses (CWE)" in page or "Weaknesses" not in page, page
@@ -396,3 +404,51 @@ def test_trust_boundary_counts_the_threats_that_name_it():
     got = run_page(SAMPLE)
     checks = {c["title"]: c["ids"] for c in got["checks"]}
     assert checks["Trust boundaries with no threat"] == []
+
+
+def test_overview_lists_the_threats_that_miss_a_stride_or_maestro_tag():
+    # t1 has both tags. t2 has a STRIDE category but no MAESTRO layer.
+    tm = tm_bom()
+    tm["threats"]["threats"][0]["categories"] = [{"taxonomy": "MAESTRO", "category": "data-operations"}]
+    got = run_page([as_file("system.json", system_bom()), as_file("tm.json", tm)])
+    page = got["overview"]
+    panel = page[page.index("Threats missing a STRIDE or MAESTRO tag"):]
+    assert "2 of 2 threats miss at least one tag: 1 have no STRIDE category, 1 have no MAESTRO layer, and 0 have neither" in panel, panel
+    assert 'data-id="threat:t1"' in panel and 'data-id="threat:t2"' in panel, panel
+    assert 'data-thmiss="stride"' in panel and 'data-thmiss="maestro"' in panel, panel
+
+
+def test_overview_says_when_no_threat_misses_a_tag():
+    tm = tm_bom(threats=("t1",))
+    got = run_page([as_file("system.json", system_bom()), as_file("tm.json", tm)])
+    assert "All 1 threats have a STRIDE category and a MAESTRO layer." in got["overview"], got["overview"]
+
+
+def test_threats_page_lists_every_threat_with_its_tags_and_mitigations():
+    got = run_page(SAMPLE)
+    page = got["threats"]
+    assert "Showing 2 of 2 threats" in page, page
+    assert "<th>Threat</th><th>Use case</th><th>STRIDE</th><th>MAESTRO</th><th>Affects</th><th>Mitigations</th>" in page, page
+    assert 'data-id="threat:t1"' in page and 'data-id="threat:t2"' in page and 'data-id="control:c1"' in page, page
+    assert "L2: Data Operations" in page and "recommended" in page, page
+
+
+def test_selecting_a_component_shows_component_and_flow_threats_with_mitigations():
+    got = run_page(SAMPLE, arch=["component:model", "flow:ask", "component:app", "zone:a", "boundary:ab"])
+    model = got["archInfo"]["component:model"]
+    assert "<th>Component</th><th>Threat</th><th>Mitigation</th>" in model, model
+    assert "<th>Flow</th><th>Threat</th><th>Mitigation</th>" in model, model
+    # t1 affects the model and the flow, so it shows in both tables, with its control.
+    comp, flows = model.split("<th>Flow</th>", 1)
+    assert 'data-id="threat:t1"' in comp and 'data-id="control:c1"' in comp, comp
+    assert 'data-id="flow:ask"' in flows and 'data-id="threat:t1"' in flows, flows
+    # The flow lists its own threats, then the components at each end.
+    flow = got["archInfo"]["flow:ask"]
+    assert flow.index("<th>Flow</th><th>Threat</th><th>Mitigation</th>") < flow.index("<th>Component</th><th>Threat</th><th>Mitigation</th>"), flow
+    # The app has t2, and no flow goes in or out of it.
+    app = got["archInfo"]["component:app"]
+    assert 'data-id="threat:t2"' in app and "Flows in or out, their threats and mitigations (0 items, 0 threats)" in app, app
+    assert "Components in this zone" in got["archInfo"]["zone:a"]
+    assert "Trust boundary threats and mitigations (1 item, 1 threat)" in got["archInfo"]["boundary:ab"]
+    for html in got["archInfo"].values():
+        assert "undefined" not in html and "NaN" not in html, html

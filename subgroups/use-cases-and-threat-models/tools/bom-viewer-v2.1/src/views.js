@@ -18,10 +18,14 @@ const BomViews = (function () {
   let D = null, ent, adj, riskThreats, entities;
   let sel = null, hist = [], tab = "overview", archSel = null;
   let ucFilter = "", exKind = "component", exQ = "", ucSel = null, hmTax = "STRIDE", hmCell = null;
+  // Filters of the threats table on the Threats page.
+  let thQ = "", thUc = "", thS = "", thM = "", thMiss = "";
 
-  const TABS = [["overview", "Overview"], ["arch", "Architecture"], ["explorer", "Explorer"], ["usecase", "Use cases"], ["heat", "Heatmap"], ["risks", "Risks"], ["std", "Standards"], ["exportV", "Export"]];
+  const TABS = [["overview", "Overview"], ["threats", "Threats"], ["arch", "Architecture"], ["explorer", "Explorer"], ["usecase", "Use cases"], ["heat", "Heatmap"], ["risks", "Risks"], ["std", "Standards"], ["exportV", "Export"]];
   // Pages that are designed so far. The other views below are kept from v2 and are not in the navigation yet.
-  const PAGES = ["overview", "arch", "exportV"];
+  const PAGES = ["overview", "threats", "arch", "exportV"];
+  // Architecture items. On the Architecture page these show under the diagram; other items open the details panel.
+  const ARCH_KINDS = ["component", "actor", "flow", "zone", "boundary"];
   function drawNav() {
     const n = $("#side");
     n.hidden = false;
@@ -56,6 +60,7 @@ const BomViews = (function () {
   // ------------------------------------------------------------------ data
   function setData(data) {
     D = data; sel = null; hist = []; archSel = null; ucFilter = ""; ucSel = null; hmCell = null; exQ = "";
+    thQ = ""; thUc = ""; thS = ""; thM = ""; thMiss = "";
     ent = dict(); adj = dict();
     const add = (l, k, f) => l.forEach((o) => { if (!ent[o.id]) ent[o.id] = Object.assign({}, o, { kind: k, label: f ? f(o) : (o.name || String(o.id).split(":").pop()) }); });
     add(D.components, "component"); add(D.actors, "actor"); add(D.flows, "flow"); add(D.threats, "threat"); add(D.controls, "control"); add(D.risks, "risk");
@@ -152,7 +157,7 @@ const BomViews = (function () {
     tab = t;
     if (t === "arch" && sel) { sel = null; hist = []; drawDetail(); }
     drawNav();
-    ({ overview, arch, explorer, usecase, heat, risks, std, exportV })[t]();
+    ({ overview, threats: threatsV, arch, explorer, usecase, heat, risks, std, exportV })[t]();
     refresh(); $("#main").scrollTop = 0;
   }
   const empty = (what) => `<div class="note">${esc(what)}</div>`;
@@ -212,18 +217,6 @@ const BomViews = (function () {
     return { groups, links };
   }
 
-  function strip() {
-    if (!D.zones.length && !entities.length) return "";
-    const L = layout(true);
-    const box = (id) => { const n = nT(id); return `<button class="sbox" data-id="${esc(id)}" style="background:${shade(n)}" title="${esc(ent[id].type || ent[id].kind)}"><span>${esc(nm(id))}</span><span class="n">${n}</span></button>`; };
-    const col = (c) => `<div class="szone"><div class="zn">${esc(c.name)}</div>${c.items.map(box).join("") || '<span class="small muted">no items assigned</span>'}</div>`;
-    const parts = L.groups.map((g) => (g.nested ? `<div class="sgrp"><div class="cap">${esc(g.name)}</div>${g.cols.map(col).join("")}</div>` : g.cols.map(col).join("")));
-    const bl = D.boundaries.length ? `<div class="bnds"><span>Trust boundaries (threats affecting each):</span>${D.boundaries.map((b) => `<button data-id="${esc(b.id)}" title="${esc(b.name)}">${esc(b.name)} <b>${nb(b.id, "threat").length}</b></button>`).join("")}</div>` : "";
-    return `<div class="panel"><h2>Architecture at a glance</h2><div class="small muted" style="margin-bottom:8px">Each box is a component or actor from the system BOM, grouped by zone. The number is how many threats affect it. Select a box or a boundary to see how it connects.</div>
- <div class="strip">${parts.join("")}</div>${bl}
- <div class="leg"><span>Threats:</span><i style="background:#fff"></i>0 <i style="background:#edf5ff"></i>1 <i style="background:#d0e2ff"></i>2-3 <i style="background:#a6c8ff"></i>4-5 <i style="background:#78a9ff"></i>6+</div></div>`;
-  }
-
   function checks() {
     const L = []; const add = (title, ids, of, note) => L.push({ title, ids, of, note });
     const un = new Set(); const chk = (l) => (l || []).forEach((x) => { if (typeof x === "string" && !ent[canon(x)]) un.add(x); });
@@ -253,8 +246,11 @@ const BomViews = (function () {
  <table><tr><th></th><th>Check</th><th>Found</th><th></th></tr>${L.map((x) => `<tr><td><span class="chip ${x.ids.length ? "w" : "c"}">${x.ids.length ? "Look" : "Clear"}</span></td><td>${esc(x.title)}${x.note && x.ids.length ? `<div class="small muted">${esc(x.note)}</div>` : ""}</td><td class="n">${x.ids.length}${x.of ? " of " + x.of : ""}</td><td>${x.ids.length ? `<details class="ids"><summary>Show</summary>${refs(x.ids, true)}</details>` : ""}</td></tr>`).join("")}</table></div>`;
   }
 
+  /** The name of a use case, or its ID without the prefix when the system BOM does not name it. */
+  const ucLabel = (id) => { const u = D.usecases.find((x) => x.id === id); return u ? u.name : String(id || "").replace(/^(usecase|file):/, ""); };
+
   function filesPanel() {
-    const ucName = (id) => { const u = D.usecases.find((x) => x.id === id); return u ? u.name : String(id || "").replace(/^(usecase|file):/, ""); };
+    const ucName = ucLabel;
     const card = (s) => {
       const sys = s.role.startsWith("System");
       let facts, head;
@@ -363,32 +359,98 @@ const BomViews = (function () {
     return `${tags} ${tax} ${tags === 1 ? "tag" : "tags"} on ${ts.length - none} of ${ts.length} threats${none ? `; ${none} with none` : ""}. A threat with several tags counts in each slice.`;
   }
 
-  /** One full-width use cases panel, then the STRIDE and MAESTRO bars side by side, then one panel per use case. */
-  function useCaseSection() {
+  /** The use cases panel: the number of use cases and threats, and the threats of each use case. */
+  function ucTotals() {
     const ucs = tmUseCases();
     if (!ucs.length) return "";
-    const none = (tax) => D.threats.filter((t) => !cat(t, tax).length).length;
-    const sRows = count("STRIDE").concat(none("STRIDE") ? [["No STRIDE tag", none("STRIDE")]] : []);
-    const mRows = maestroCats().map((c) => [c, D.threats.filter((t) => cat(t, "MAESTRO").includes(c)).length]).concat([["No layer assigned", none("MAESTRO")]]);
     const tot = D.threats.length || 1;
     const stat = (label, num, unit, colour) => `<div class="stat"${colour ? ` style="border-left:3px solid ${colour};padding-left:10px"` : ""}><div class="small muted">${esc(label)}</div><div class="unum"${colour ? ` style="color:${colour}"` : ""}>${num}${unit ? `<span> ${unit}</span>` : ""}</div></div>`;
     const split = `<div class="splitbar">${ucs.map((u) => `<div title="${esc(u.name)}: ${u.threats.length}" style="flex:${u.threats.length / tot};background:${u.colour}"></div>`).join("")}</div>`;
-    const top = `<div class="panel tot"><h2>Threat-modelling use cases</h2><div class="stats">${stat("Use cases", ucs.length, ucs.length === 1 ? "use case" : "use cases")}${stat("Total amount of threats", D.threats.length, "threats")}${ucs.map((u) => stat(u.name, u.threats.length, "threats", u.colour)).join("")}</div>${split}</div>`;
+    return `<div class="panel tot"><h2>Threat-modelling use cases</h2><div class="stats">${stat("Use cases", ucs.length, ucs.length === 1 ? "use case" : "use cases")}${stat("Total amount of threats", D.threats.length, "threats")}${ucs.map((u) => stat(u.name, u.threats.length, "threats", u.colour)).join("")}</div>${split}</div>`;
+  }
+  /** The STRIDE and MAESTRO bars, side by side. */
+  function tagBars() {
+    if (!D.threats.length) return "";
+    const none = (tax) => D.threats.filter((t) => !cat(t, tax).length).length;
+    const sRows = count("STRIDE").concat(none("STRIDE") ? [["No STRIDE tag", none("STRIDE")]] : []);
+    const mRows = maestroCats().map((c) => [c, D.threats.filter((t) => cat(t, "MAESTRO").includes(c)).length]).concat([["No layer assigned", none("MAESTRO")]]);
+    return `<div class="twocol"><div class="panel bars"><h2>Threats by STRIDE category</h2>${bars(sRows, "STRIDE")}</div><div class="panel bars"><h2>Threats by MAESTRO layer</h2>${bars(mRows, "MAESTRO")}</div></div>`;
+  }
+  /** One panel per use case, with a STRIDE and a MAESTRO donut. */
+  function ucCards() {
+    const ucs = tmUseCases();
+    if (!ucs.length) return "";
     const card = (u) => `<div class="panel ucp" style="border-top:4px solid ${u.colour}"><h2>${esc(u.name)}</h2><div class="unum" style="color:${u.colour}">${u.threats.length}<span> threats</span></div>
  <div class="small" style="margin:6px 0 8px">${esc(u.description) || '<span class="muted">No description in the BOM.</span>'}</div>
  <div class="pies">${donut(pieRows(u.threats, "STRIDE"), u.threats.length, "Threats by STRIDE category")}${donut(pieRows(u.threats, "MAESTRO"), u.threats.length, "Threats by MAESTRO layer")}</div>
  <div class="small muted">${esc(pieNote(u.threats, "STRIDE"))}<br>${esc(pieNote(u.threats, "MAESTRO"))}</div></div>`;
-    return `${top}
- <div class="twocol"><div class="panel bars"><h2>Threats by STRIDE category</h2>${bars(sRows, "STRIDE")}</div><div class="panel bars"><h2>Threats by MAESTRO layer</h2>${bars(mRows, "MAESTRO")}</div></div>
- <div class="ucgrid2">${ucs.map(card).join("")}</div>`;
+    return `<div class="ucgrid2">${ucs.map(card).join("")}</div>`;
+  }
+
+  const tagChips = (t, tax) => cat(t, tax).map((c) => `<span class="chip tag" style="border-left-color:${catColor(tax, c)}">${esc(catLabel(tax, c))}</span>`).join("");
+  /** Threats with no STRIDE category, no MAESTRO layer, or neither. Each threat opens its details. */
+  function missingPanel() {
+    if (!D.threats.length) return "";
+    const rows = D.threats.map((t) => ({ t, s: !cat(t, "STRIDE").length, m: !cat(t, "MAESTRO").length })).filter((r) => r.s || r.m);
+    if (!rows.length) return `<div class="panel"><h2>Threats missing a STRIDE or MAESTRO tag</h2><span class="chip c">None</span> <span class="small">All ${D.threats.length} threats have a STRIDE category and a MAESTRO layer.</span></div>`;
+    const nS = rows.filter((r) => r.s).length, nM = rows.filter((r) => r.m).length, both = rows.filter((r) => r.s && r.m).length;
+    const miss = (r) => (r.s ? '<span class="chip w">No STRIDE</span>' : "") + (r.m ? '<span class="chip w">No MAESTRO layer</span>' : "");
+    const has = (r) => (r.s ? "" : tagChips(r.t, "STRIDE")) + (r.m ? "" : tagChips(r.t, "MAESTRO"));
+    return `<div class="panel"><h2>Threats missing a STRIDE or MAESTRO tag</h2>
+ <div class="small muted" style="margin-bottom:8px">${rows.length} of ${D.threats.length} threats miss at least one tag: ${nS} have no STRIDE category, ${nM} have no MAESTRO layer, and ${both} have neither. Select a threat to see its details.</div>
+ <div class="row2 noprint"><span class="small">Open in the Threats page:</span><button class="btn" data-thmiss="any">Missing either (${rows.length})</button><button class="btn" data-thmiss="stride">No STRIDE (${nS})</button><button class="btn" data-thmiss="maestro">No MAESTRO layer (${nM})</button></div>
+ <div class="xscroll"><table><tr><th>Threat</th><th>Use case</th><th>Missing</th><th>Tags it has</th></tr>${rows.map((r) => `<tr><td>${ref(r.t.id, true)}</td><td class="small">${esc(ucLabel(r.t.uc))}</td><td>${miss(r)}</td><td>${has(r) || '<span class="muted small">none</span>'}</td></tr>`).join("")}</table></div></div>`;
   }
 
   function overview() {
     $("#main").innerHTML = `<div class="col">${filesPanel()}
- ${useCaseSection()}
- ${strip()}
+ ${ucTotals()}
+ ${tagBars()}
+ ${missingPanel()}</div>`;
+  }
+
+  // ------------------------------------------------------------------ threats
+  const ctlStatus = (id) => (ent[id] && ent[id].status ? ` <span class="small muted">${esc(ent[id].status)}</span>` : "");
+  /** The controls that mitigate a threat, each with its status. */
+  const ctlCell = (ids) => (ids.length ? ids.map((id) => `<div>${ref(id, true)}${ctlStatus(id)}</div>`).join("") : '<span class="chip w">no control</span>');
+  function thFiltered() {
+    const q = thQ.trim().toLowerCase();
+    return D.threats.filter((t) => {
+      const s = cat(t, "STRIDE"), m = cat(t, "MAESTRO");
+      if (thUc && t.uc !== thUc) return false;
+      if (thS && !(thS === "-" ? !s.length : s.includes(thS))) return false;
+      if (thM && !(thM === "-" ? !m.length : m.includes(thM))) return false;
+      if (thMiss === "any" && s.length && m.length) return false;
+      if (thMiss === "stride" && s.length) return false;
+      if (thMiss === "maestro" && m.length) return false;
+      return !q || (t.name + " " + t.id + " " + t.description).toLowerCase().includes(q);
+    });
+  }
+  function thTable() {
+    const rows = thFiltered();
+    const none = (label) => `<span class="chip w">${label}</span>`;
+    return `<div class="small muted" style="margin-bottom:6px">Showing ${rows.length} of ${D.threats.length} threats. Select a threat, an item or a control to see its details.</div>
+ <div class="xscroll"><table class="th"><tr><th>Threat</th><th>Use case</th><th>STRIDE</th><th>MAESTRO</th><th>Affects</th><th>Mitigations</th></tr>${rows.map((t) => `<tr><td>${ref(t.id, true)}${t.description ? `<div class="small muted">${esc(t.description.length > 160 ? t.description.slice(0, 158) + "…" : t.description)}</div>` : ""}</td><td class="small">${esc(ucLabel(t.uc))}</td><td>${tagChips(t, "STRIDE") || none("none")}</td><td>${tagChips(t, "MAESTRO") || none("none")}</td><td>${refs([...new Set(t.affects.filter((x) => typeof x === "string").map(canon))], true)}</td><td>${ctlCell(t.mitigations)}</td></tr>`).join("") || '<tr><td colspan="6" class="muted">No threats match the filters.</td></tr>'}</table></div>`;
+  }
+  function threatsV() {
+    if (!D.threats.length) { $("#main").innerHTML = empty("No threats are loaded. Load a threat-model BOM."); return; }
+    const opt = (v, l, cur) => `<option value="${esc(v)}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`;
+    const pick = (id, label, cur, opts) => `<label class="small">${esc(label)} <select id="${id}">${opts.map(([v, l]) => opt(v, l, cur)).join("")}</select></label>`;
+    const filters = `<div class="row2 noprint"><input type="search" id="thq" placeholder="Search threats" aria-label="Search threats" value="${esc(thQ)}">
+ ${pick("thuc", "Use case", thUc, [["", "All"]].concat(tmUseCases().map((u) => [u.id, u.name])))}
+ ${pick("ths", "STRIDE", thS, [["", "All"]].concat(STRIDE_CATS.map((c) => [c, c]), [["-", "No STRIDE tag"]]))}
+ ${pick("thm", "MAESTRO", thM, [["", "All"]].concat(maestroCats().map((c) => [c, catLabel("MAESTRO", c)]), [["-", "No layer assigned"]]))}
+ ${pick("thmiss", "Tags", thMiss, [["", "All threats"], ["any", "Missing STRIDE or MAESTRO"], ["stride", "Missing STRIDE"], ["maestro", "Missing MAESTRO"]])}
+ <button class="btn" id="thclear">Clear filters</button></div>`;
+    $("#main").innerHTML = `<div class="col"><div class="panel"><h2>Threats</h2>${filters}<div id="thtable">${thTable()}</div></div>
+ ${ucCards()}
  <div class="twocol">${frameworkHeat()}${weaknessPanel()}</div>
  ${coveragePanel()}</div>`;
+    const redraw = () => { $("#thtable").innerHTML = thTable(); refresh(); };
+    $("#thq").oninput = (e) => { thQ = e.target.value; redraw(); };
+    [["#thuc", (v) => { thUc = v; }], ["#ths", (v) => { thS = v; }], ["#thm", (v) => { thM = v; }], ["#thmiss", (v) => { thMiss = v; }]]
+      .forEach(([id, set]) => { $(id).onchange = (e) => { set(e.target.value); redraw(); }; });
+    $("#thclear").onclick = () => { thQ = ""; thUc = ""; thS = ""; thM = ""; thMiss = ""; threatsV(); };
   }
 
   // ------------------------------------------------------------------ architecture
@@ -458,44 +520,55 @@ const BomViews = (function () {
   const flowBtn = (f) => `<button class="ref k-flow" data-id="${esc(f.id)}" title="${esc(f.description || "")}">${esc(f.name)} <span class="muted small">${esc(nm(canon(f.source)))} → ${esc(nm(canon(f.destination)))}</span></button>`;
   const ucNames = (f) => f.usecases.map((u) => { const x = D.usecases.find((y) => y.id === u); return x ? x.name : afterId(u); });
   const afterId = (s) => String(s).split(":").pop();
-  function threatCards(ids) {
-    if (!ids.length) return '<div class="small muted">No threats affect this item.</div>';
-    return ids.map((id) => { const t = ent[id]; return `<div class="card"><button class="ref k-threat" data-id="${esc(id)}">${esc(t.label)}</button> ${t.categories.map((x) => `<span class="chip">${esc(x.taxonomy)}: ${esc(x.category)}</span>`).join("")}${t.description ? `<div class="small muted">${esc(t.description)}</div>` : ""}</div>`; }).join("");
+  /**
+   * A table with one row per threat: item | threat | mitigation. rows: [{cell, threats}].
+   * The item cell spans the rows of its threats. An item with no threat gets one row that says so.
+   */
+  function triTable(title, itemHead, rows) {
+    const n = rows.reduce((s, r) => s + r.threats.length, 0);
+    const thCell = (id) => `${ref(id, true)}${ent[id] ? `<div>${tagChips(ent[id], "STRIDE")}${tagChips(ent[id], "MAESTRO")}</div>` : ""}`;
+    const body = rows.map((r) => {
+      if (!r.threats.length) return `<tr><td class="k">${r.cell}</td><td colspan="2" class="small muted">No threats in the loaded BOMs.</td></tr>`;
+      return r.threats.map((id, i) => `<tr>${i ? "" : `<td class="k" rowspan="${r.threats.length}">${r.cell}</td>`}<td>${thCell(id)}</td><td>${ctlCell(ent[id] ? ent[id].mitigations : [])}</td></tr>`).join("");
+    }).join("");
+    return `<h3>${esc(title)} (${rows.length} ${rows.length === 1 ? "item" : "items"}, ${n} ${n === 1 ? "threat" : "threats"})</h3>
+ ${rows.length ? `<div class="xscroll"><table class="tri"><tr><th>${esc(itemHead)}</th><th>Threat</th><th>Mitigation</th></tr>${body}</table></div>` : '<div class="small muted">none</div>'}`;
   }
-  /** Controls for an architecture item: those that apply to it, plus those that mitigate its threats. */
-  function ctlList(ids, threats) {
-    const set = new Set(ids.flatMap((i) => nb(i, "control")));
-    threats.forEach((t) => { const th = D.threats.find((x) => x.id === t); if (th) th.mitigations.forEach((m) => set.add(m)); });
-    const list = [...set].filter((id) => ent[id] && ent[id].kind === "control");
-    const st = (id) => { const c = D.controls.find((x) => x.id === id); return c && c.status ? ` <span class="small muted">${esc(c.status)}</span>` : ""; };
-    return `<h3>Mitigation controls (${list.length})</h3>${list.length ? list.map((id) => `<div>${ref(id)}${st(id)}</div>`).join("") : '<div class="small muted">none</div>'}`;
+  /** Controls that the BOMs apply to these items but that mitigate none of the threats in the tables above. */
+  function otherCtls(ids, threats) {
+    const named = new Set(threats.flatMap((t) => (ent[t] ? ent[t].mitigations : [])));
+    const list = [...new Set(ids.flatMap((i) => nb(i, "control")))].filter((id) => !named.has(id));
+    return list.length ? `<h3>Other controls that apply here (${list.length})</h3><div class="small muted">These controls name the item in appliesTo, but mitigate none of the threats above.</div>${list.map((id) => `<div>${ref(id)}${ctlStatus(id)}</div>`).join("")}` : "";
   }
   function archInfo() {
-    if (!archSel || !ent[archSel]) return '<div class="muted">Select an item in the diagram to see its description, its zone, its flows and its threats here.</div>';
+    if (!archSel || !ent[archSel]) return '<div class="muted">Select an item in the diagram to see its flows, its threats and the mitigations for them here.</div>';
     const e = ent[archSel], c = canon(archSel);
     const head = (extra) => `<div class="row2"><span class="chip i">${esc(e.kind === "boundary" ? "trust boundary" : e.kind)}</span>${e.type ? `<span class="chip">${esc(e.type)}</span>` : ""}${extra || ""}</div><h2>${esc(e.label)}</h2>`;
     const flowsOf = (ids) => D.flows.filter((f) => ids.includes(canon(f.source)) || ids.includes(canon(f.destination)));
-    const flowList = (fl) => (fl.length ? fl.map((f) => `<div>${flowBtn(f)}${f.usecases.length ? ` <span class="small muted">${esc(ucNames(f).join(", "))}</span>` : ""}</div>`).join("") : '<div class="small muted">none</div>');
+    const flowCell = (f) => `${flowBtn(f)}${f.usecases.length ? `<div class="small muted">${esc(ucNames(f).join(", "))}</div>` : ""}`;
+    const compRows = (ids) => ids.map((id) => ({ cell: ref(id), threats: nb(id, "threat") }));
+    const flowRows = (fl) => fl.map((f) => ({ cell: flowCell(f), threats: nb(f.id, "threat") }));
+    const allThreats = (rows) => rows.flatMap((r) => r.threats);
     let h = "";
     if (e.kind === "component" || e.kind === "actor") {
       const z = e.zone && ent[e.zone] ? e.zone : "";
+      const cr = compRows([c]), fr = flowRows(flowsOf([c]));
       h = head() + `${z ? `<div class="small muted">Zone: ${ref(z)}</div>` : ""}${e.description ? `<p>${esc(e.description)}</p>` : '<p class="small muted">The system BOM gives no description.</p>'}
- <h3>Flows (${flowsOf([c]).length})</h3>${flowList(flowsOf([c]))}<h3>Threats (${nb(c, "threat").length})</h3>${threatCards(nb(c, "threat"))}${ctlList([c], nb(c, "threat"))}`;
+ ${triTable("Component threats and mitigations", "Component", cr)}${triTable("Flows in or out, their threats and mitigations", "Flow", fr)}${otherCtls([c], allThreats(cr))}`;
     } else if (e.kind === "flow") {
-      const ths = nb(c, "threat");
+      const fr = flowRows([e]), ends = [...new Set([canon(e.source), canon(e.destination)])].filter((x) => ent[x]), cr = compRows(ends);
       h = head(`${e.seq !== null && e.seq !== undefined ? `<span class="chip">step ${esc(e.seq)}</span>` : ""}${e.sync === true ? '<span class="chip">synchronous</span>' : e.sync === false ? '<span class="chip">asynchronous</span>' : ""}`) +
-        `<p>${ref(canon(e.source))} → ${ref(canon(e.destination))}</p>${e.description ? `<p>${esc(e.description)}</p>` : ""}<div class="small muted">Use cases: ${esc(ucNames(e).join(", ") || "none named")}</div><h3>Threats (${ths.length})</h3>${threatCards(ths)}${ctlList([c], ths)}`;
+        `<p>${ref(canon(e.source))} → ${ref(canon(e.destination))}</p>${e.description ? `<p>${esc(e.description)}</p>` : ""}<div class="small muted">Use cases: ${esc(ucNames(e).join(", ") || "none named")}</div>
+ ${triTable("Flow threats and mitigations", "Flow", fr)}${triTable("Components at each end, their threats and mitigations", "Component", cr)}${otherCtls([c], allThreats(fr))}`;
     } else if (e.kind === "zone") {
       const z = D.zones.find((x) => x.id === archSel) || { members: [], children: [] };
       const mem = [...new Set(z.members.map(canon))].filter((x) => ent[x]);
-      const fl = flowsOf(mem), ths = [...new Set(mem.concat(fl.map((f) => f.id)).flatMap((x) => nb(x, "threat")))];
-      h = head() + `${z.type ? `<div class="small muted">Type: ${esc(z.type)}</div>` : ""}<h3>Inside this zone (${mem.length})</h3><div>${refs(mem)}</div>${z.children.length ? `<h3>Zones within</h3><div>${refs(z.children)}</div>` : ""}<h3>Flows in or out (${fl.length})</h3>${flowList(fl)}<h3>Threats on its items and flows (${ths.length})</h3>${threatCards(ths)}${ctlList(mem.concat(fl.map((f) => f.id)), ths)}`;
+      const cr = compRows(mem), fr = flowRows(flowsOf(mem));
+      h = head() + `${z.type ? `<div class="small muted">Type: ${esc(z.type)}</div>` : ""}${z.children.length ? `<h3>Zones within</h3><div>${refs(z.children)}</div>` : ""}
+ ${triTable("Components in this zone, their threats and mitigations", "Component", cr)}${triTable("Flows in or out, their threats and mitigations", "Flow", fr)}${otherCtls(mem.concat(flowsOf(mem).map((f) => f.id)), allThreats(cr).concat(allThreats(fr)))}`;
     } else if (e.kind === "boundary") {
-      const ths = nb(c, "threat");
-      h = head() + `<h3>Separates</h3><div>${refs(nb(c, "zone"))}</div><h3>Threats (${ths.length})</h3>${threatCards(ths)}${ctlList([c], ths)}`;
-    } else if (e.kind === "threat") {
-      const aff = nb(c, "component").concat(nb(c, "actor"), nb(c, "flow"));
-      h = `<div class="row2"><span class="chip i">threat</span>${e.categories.map((x) => `<span class="chip">${esc(x.taxonomy)}: ${esc(x.category)}</span>`).join("")}</div><h2>${esc(e.label)}</h2>${e.description ? `<p>${esc(e.description)}</p>` : ""}<div class="small muted">Origin: ${esc(e.origin || "not stated")} · Source: ${esc(e.source || "not stated")}</div><h3>Affects (${aff.length})</h3><div>${refs(aff)}</div>${ctlList([c], [c])}`;
+      const br = [{ cell: ref(c), threats: nb(c, "threat") }];
+      h = head() + `<h3>Separates</h3><div>${refs(nb(c, "zone"))}</div>${triTable("Trust boundary threats and mitigations", "Trust boundary", br)}${otherCtls([c], allThreats(br))}`;
     } else h = head();
     return h;
   }
@@ -620,20 +693,26 @@ const BomViews = (function () {
       const t = e.target.closest("[data-tab]"); if (t) return show(t.dataset.tab);
       const k = e.target.closest("[data-exk]"); if (k) { exKind = k.dataset.exk; return explorer(); }
       const u = e.target.closest("[data-uc]"); if (u) { ucSel = u.dataset.uc; return usecase(); }
-      const ot = e.target.closest("[data-ovtax]"); if (ot) { ovTax = ot.dataset.ovtax; return overview(); }
+      const ot = e.target.closest("[data-ovtax]"); if (ot) { ovTax = ot.dataset.ovtax; return threatsV(); }
+      const tm = e.target.closest("[data-thmiss]"); if (tm) { thQ = ""; thUc = ""; thS = ""; thM = ""; thMiss = tm.dataset.thmiss; return show("threats"); }
       const x = e.target.closest("[data-tax]"); if (x) { hmTax = x.dataset.tax; hmCell = null; return heat(); }
       const c = e.target.closest("[data-cell]"); if (c) return showCell(c.dataset.cell);
       const rc = e.target.closest("[data-rcell]"); if (rc) { const [l, i] = rc.dataset.rcell.split("|"); $("#rcellout").innerHTML = D.risks.filter((r) => r.likelihood === l && r.impact === i).map((r) => ref(r.id)).join(""); return; }
-      const d = e.target.closest("[data-id]"); if (d && d.closest("#main, #detail")) return tab === "arch" ? archPick(d.dataset.id) : open(d.dataset.id);
+      const d = e.target.closest("[data-id]"); if (d && d.closest("#main, #detail")) return pickItem(d.dataset.id);
     });
     document.addEventListener("keydown", (e) => {
       if (!D || (e.key !== "Enter" && e.key !== " ")) return;
       const d = e.target.closest && e.target.closest("g[data-id]");
-      if (d) { e.preventDefault(); if (tab === "arch") archPick(d.dataset.id); else open(d.dataset.id); }
+      if (d) { e.preventDefault(); pickItem(d.dataset.id); }
     });
   }
+  /** On the Architecture page an architecture item shows under the diagram. Any other item opens the details panel. */
+  function pickItem(id) {
+    if (tab === "arch" && ent[id] && ARCH_KINDS.includes(ent[id].kind)) return archPick(id);
+    return open(id);
+  }
 
-  return { start, setData, clear, _test: { checks: () => checks(), layout: (b) => layout(b), views: { overview, arch, explorer, usecase, heat, risks, std, exportV } } };
+  return { start, setData, clear, _test: { checks: () => checks(), layout: (b) => layout(b), archInfo: (id) => { archSel = id; return archInfo(); }, views: { overview, threats: threatsV, arch, explorer, usecase, heat, risks, std, exportV } } };
 })();
 
 if (typeof module !== "undefined" && module.exports) module.exports = BomViews;
