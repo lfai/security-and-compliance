@@ -149,6 +149,7 @@ const mk = (id) => els[id] || (els[id] = { id, _h: "", hidden: false, disabled: 
   append(...k) { this.children.push(...k); }, replaceChildren() { this.children = []; }, addEventListener() {}, scrollTop: 0,
   set innerHTML(v) { this._h = v; }, get innerHTML() { return this._h; }, set textContent(v) { this._h = String(v); }, get textContent() { return this._h; } });
 global.document = { getElementById: (id) => mk("#" + id), querySelector: (s) => mk(s), querySelectorAll: () => [], addEventListener() {},
+  documentElement: { setAttribute() {}, removeAttribute() {}, getAttribute() { return null; } },
   body: { classList: { add() {}, remove() {} } },
   createElement: () => ({ children: [], _h: "", setAttribute() {}, append(...k) { this.children.push(...k); }, addEventListener() {},
     set textContent(v) { this._h = v; }, get textContent() { return this._h; }, click() {}, remove() {} }) };
@@ -295,24 +296,26 @@ SAMPLE = [as_file("system.json", system_bom()), as_file("tm.json", tm_bom())]
 def test_every_view_draws_the_loaded_bom():
     got = run_page(SAMPLE)
     assert got["appShown"] and not got["emptyShown"]
-    assert got["status"] == "2 BOMs · 2 threats · 1 controls · 1 risks", got["status"]
-    assert set(got["views"]) == {"overview", "threats", "arch", "explorer", "usecase", "heat", "risks", "std", "exportV"}
+    assert got["status"] == "2 threats · 1 controls · 1 risks", got["status"]
+    assert set(got["views"]) == {"overview", "threats", "arch", "checks", "exportV"}
     for name, v in got["views"].items():
         assert v == {"undef": False, "raw": False}, (name, v)
 
 
-def test_overview_shows_the_files_and_only_designed_pages_are_in_the_navigation():
+def test_overview_is_a_summary_and_the_navigation_lists_the_pages():
     got = run_page(SAMPLE)
     page = got["overview"]
     assert "Loaded files" in page and "system.json" in page and "tm.json" in page, page
-    assert "Threat-modelling use cases" in page and "Threats by STRIDE category" in page and "Threats by MAESTRO layer" in page, page
+    assert "Threats by STRIDE category" in page and "Threats by MAESTRO layer" in page, page
+    assert 'class="kpi"' in page and 'data-tab="checks"' in page, page
     assert "Threats missing a STRIDE or MAESTRO tag" in page, page
     # The Overview is a summary: the detail panels are on the Threats page.
-    for moved in ("Architecture at a glance", "Threats covered by framework", "Most frequent weaknesses", "Data checks"):
+    for moved in ("Architecture at a glance", "Threats covered by framework", "Most frequent weaknesses", "References to items that are not in the loaded BOMs"):
         assert moved not in page, moved
     side = got["side"]
-    assert 'data-tab="overview"' in side and 'data-tab="threats"' in side and 'aria-current="page"' in side, side
-    assert side.count("disabled") == 5, side
+    for t in ("overview", "threats", "arch", "checks", "exportV"):
+        assert f'data-tab="{t}"' in side, (t, side)
+    assert 'aria-current="page"' in side and "disabled" not in side, side
 
 
 def test_export_names_the_owasp_and_atlas_items_and_keeps_their_licences():
@@ -377,7 +380,7 @@ def test_files_that_cannot_be_used_are_reported_and_the_rest_load():
     assert "broken.json is not valid JSON" in text, text
     assert "other.json is not a CycloneDX 2.0 BOM" in text, text
     assert "system.json is already loaded" in text, text
-    assert got["status"] == "2 BOMs · 2 threats · 1 controls · 1 risks", got["status"]
+    assert got["status"] == "2 threats · 1 controls · 1 risks", got["status"]
 
 
 def test_nothing_loaded_shows_the_load_screen():
@@ -396,7 +399,9 @@ def test_data_checks_report_what_the_bom_does_not_say():
     assert checks["Controls not marked implemented"] == ["control:c1"]
     assert checks["Risks with no residual rating"] == ["risk:r1"]
     assert checks["Threats with no control"] == []
-    assert len(got["checks"]) == 12
+    assert checks["Threats with no MAESTRO layer"] == ["threat:t2"]
+    assert checks["refIds declared more than once in the same file"] == []
+    assert len(got["checks"]) == 15
 
 
 def test_trust_boundary_counts_the_threats_that_name_it():
@@ -413,7 +418,7 @@ def test_overview_lists_the_threats_that_miss_a_stride_or_maestro_tag():
     got = run_page([as_file("system.json", system_bom()), as_file("tm.json", tm)])
     page = got["overview"]
     panel = page[page.index("Threats missing a STRIDE or MAESTRO tag"):]
-    assert "2 of 2 threats miss at least one tag: 1 have no STRIDE category, 1 have no MAESTRO layer, and 0 have neither" in panel, panel
+    assert "2 of 2 threats miss at least one tag: 1 with no STRIDE category, 1 with no MAESTRO layer, 0 with neither" in panel, panel
     assert 'data-id="threat:t1"' in panel and 'data-id="threat:t2"' in panel, panel
     assert 'data-thmiss="stride"' in panel and 'data-thmiss="maestro"' in panel, panel
 
@@ -421,14 +426,16 @@ def test_overview_lists_the_threats_that_miss_a_stride_or_maestro_tag():
 def test_overview_says_when_no_threat_misses_a_tag():
     tm = tm_bom(threats=("t1",))
     got = run_page([as_file("system.json", system_bom()), as_file("tm.json", tm)])
-    assert "All 1 threats have a STRIDE category and a MAESTRO layer." in got["overview"], got["overview"]
+    assert "The 1 threat has a STRIDE category and a MAESTRO layer." in got["overview"], got["overview"]
 
 
 def test_threats_page_lists_every_threat_with_its_tags_and_mitigations():
     got = run_page(SAMPLE)
     page = got["threats"]
     assert "Showing 2 of 2 threats" in page, page
-    assert "<th>Threat</th><th>Use case</th><th>STRIDE</th><th>MAESTRO</th><th>Affects</th><th>Mitigations</th>" in page, page
+    assert re.search(r"<th>Threat</th><th>Use case</th><th>STRIDE</th><th>MAESTRO</th><th[^>]*>Risk</th><th>Affects</th><th>Mitigations</th>", page), page
+    # t1 is named by the risk (high, major) and sorts first; t2 has no risk.
+    assert "high, major" in page and "not rated" in page and page.index("threat:t1") < page.index("threat:t2"), page
     assert 'data-id="threat:t1"' in page and 'data-id="threat:t2"' in page and 'data-id="control:c1"' in page, page
     assert "L2: Data Operations" in page and "recommended" in page, page
 
@@ -452,3 +459,26 @@ def test_selecting_a_component_shows_component_and_flow_threats_with_mitigations
     assert "Trust boundary threats and mitigations (1 item, 1 threat)" in got["archInfo"]["boundary:ab"]
     for html in got["archInfo"].values():
         assert "undefined" not in html and "NaN" not in html, html
+
+
+def test_a_refid_declared_twice_in_one_file_is_reported():
+    tm = tm_bom()
+    tm["controls"].append(dict(tm["controls"][0], name="A second control with the same refId"))
+    got = run_page([as_file("system.json", system_bom()), as_file("tm.json", tm)])
+    checks = {c["title"]: c["ids"] for c in got["checks"]}
+    assert checks["refIds declared more than once in the same file"] == ["tm.json: control:c1"], checks
+
+
+def test_a_trust_boundary_lists_the_flows_that_cross_it():
+    # flow:ask goes from the user (zone B) to the model (zone A), so it crosses boundary:ab.
+    got = run_page(SAMPLE, arch=["boundary:ab"])
+    html = got["archInfo"]["boundary:ab"]
+    assert "Flows that cross this boundary (1 item, 1 threat)" in html and 'data-id="flow:ask"' in html, html
+
+
+def test_pages_set_no_inline_colours():
+    """Colours come from the tokens in shell.html, so light and dark mode and the palette stay in one place."""
+    src = build_viewer_v2_1.read_text(build_viewer_v2_1.PARTS["/*__VIEWS_JS__*/"])
+    assert not re.search(r"#[0-9a-fA-F]{6}\b", src), "views.js must not contain hex colours"
+    for m in re.finditer(r'style="([^"]*)"', src):
+        assert all(d.strip().startswith("--") for d in m.group(1).split(";") if d.strip()), m.group(0)

@@ -241,6 +241,21 @@ const BomModel = (function () {
     data.patterns = [...patterns.values()];
     data.annotations = out.annotations;
 
+    // refIds declared more than once in one file. JSON Schema cannot catch these; validate_bom.py reports them as errors.
+    data.dupes = [];
+    for (const f of files) {
+      const seen = new Map();
+      const walk = (n, depth) => {
+        if (depth > 60) return;
+        if (Array.isArray(n)) { n.forEach((x) => walk(x, depth + 1)); return; }
+        if (!isDict(n)) return;
+        if (typeof n.refId === "string" && n.refId) seen.set(n.refId, (seen.get(n.refId) || 0) + 1);
+        for (const k of Object.keys(n)) walk(n[k], depth + 1);
+      };
+      walk(f.doc, 0);
+      for (const [id, n] of seen) if (n > 1) data.dupes.push({ file: f.name, id, count: n });
+    }
+
     const stamp = (f) => text(sec(f.doc, "metadata").timestamp);
     data.sources = sysFiles.slice(0, 1).map((f) => ({ file: f.name, role: "System BOM", time: stamp(f) }))
       .concat(sysFiles.slice(1).map((f) => ({ file: f.name, role: "System BOM (not used)", time: stamp(f) })))
