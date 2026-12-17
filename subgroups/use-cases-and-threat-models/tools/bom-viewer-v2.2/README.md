@@ -102,7 +102,7 @@ BOM files --read in the browser--> src/app.js   (the same loading code as v1)
 Rules the page follows:
 
 - An actor that a component realises (for example the Safety Agent) counts as the same item as the component, so its threats are counted once.
-- When two TM-BOMs use the same ID for different content, both are kept and the use case is added to the ID in each. The Overview then reads, for example, "18 controls (17 unique IDs)".
+- When two TM-BOMs use the same ID for different content, both are kept and the use case is added to the ID in each. The **Data checks** page lists those IDs under "Control IDs used in more than one threat-model BOM with different content".
 - Risk levels follow the CycloneDX 2.0 scales: likelihood very-low to certain, impact negligible to catastrophic. If a risk lists several impacts, the highest is used.
 - "Not named by any risk" counts only threats that a risk lists in `relatedThreats`.
 - The Architecture layout is computed. Zones that contain other zones become a group of columns, and groups are ordered so that zones joined by a trust boundary sit next to each other. Flows with an end that is not in a zone are not drawn, and the page says how many.
