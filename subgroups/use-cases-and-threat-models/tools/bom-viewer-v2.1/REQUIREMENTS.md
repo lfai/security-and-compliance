@@ -66,11 +66,15 @@ The Architecture page draws the zones, trust boundaries, components, actors and 
 - Every flow whose two ends are in zones appears as a line with an arrow from the source to the destination.
 - Every trust boundary between two neighbouring zone groups appears as a red dashed line.
 - When a flow cannot be drawn because an end is not in a zone, the page says how many flows it did not draw.
+- The diagram fits the width of the page, so no part of it is hidden behind a scroll bar.
+- The user can zoom in and out, and go back to **Fit**.
+- **Full view** fills the window with the diagram above the details of the selected item. **Exit full view** or the Escape key returns to the page.
 
 **Test**
 
 - Automated: `test_every_view_draws_the_loaded_bom`.
 - Manual: load the sample BOMs, open **Architecture**, and check that the 7 zones, 3 trust boundaries and 21 flows of the system BOM appear.
+- Manual: check that the whole diagram is visible at 1,440 px and 1,000 px wide, then use **+**, **−**, **Fit** and **Full view**.
 
 **Status:** Met.
 
@@ -172,10 +176,11 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 - Every reference to an item that is not in the loaded BOMs is listed.
 - Every `refId` declared more than once in the same file is listed with the file name.
 - A control ID used for different content in two TM-BOMs is listed.
+- Notes about how the loaded files fit together (for example, no system BOM, or a TM-BOM made from a different system BOM) are listed on the **Data checks** page, not shown as banners.
 
 **Test**
 
-- Automated: `test_data_checks_report_what_the_bom_does_not_say`, `test_a_refid_declared_twice_in_one_file_is_reported`.
+- Automated: `test_data_checks_report_what_the_bom_does_not_say`, `test_a_refid_declared_twice_in_one_file_is_reported`, `test_notes_about_the_loaded_files_are_a_data_check_not_a_banner`.
 
 **Status:** Met. BOM-Link checks (`urn:cdx:` links) are part of R15.1.
 
@@ -518,8 +523,10 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 **Acceptance criteria**
 
 - Sections are separated by space and a thin line, not by boxes inside boxes.
-- Tables and the diagram use the full width of the window, up to 1,440 px.
+- Text, tables and the diagram use the full width of the window. Names wrap instead of being cut short.
 - Charts sit side by side on wide windows and stack on narrow ones.
+- Bar charts have a baseline where the bars start, and each count sits right after its bar.
+- Banners are used only for problems with a file the user just added. Findings about the data are on the **Data checks** page.
 - The header holds the title, the page tabs, a **Files** menu and the theme button. The file list opens from the **Files** menu.
 - Details open in one way on every page: a drawer from the right that covers the page and does not squeeze it. **Back**, **Close** and the Escape key work the same everywhere. On the Architecture page, the details of an architecture item show under the diagram, so the diagram stays visible.
 

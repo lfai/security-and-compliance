@@ -10,7 +10,7 @@
 > - **Overview.** A summary: totals, threats by STRIDE category and MAESTRO layer split by use case, the threats that miss a STRIDE or MAESTRO tag, and the loaded files.
 > - **Threats.** One table of every threat, with its use case, tags, risk, what it affects and its mitigations. You can search, filter and sort it. Under the table: framework coverage, the most frequent weaknesses and the OWASP LLM heatmap.
 > - **Architecture.** Each flow has one line per use case, in that use case's colour. Selecting an item shows **Component | Threat | Mitigation** and **Flow | Threat | Mitigation** tables under the diagram. A trust boundary also lists the flows that cross it.
-> - **Data checks.** 15 checks on the loaded BOMs, grouped, with a count in the navigation. New checks: threats with no STRIDE category, threats with no MAESTRO layer, and `refId`s declared twice in one file.
+> - **Data checks.** 16 checks on the loaded BOMs, grouped, with a count in the navigation. Notes about the loaded set, such as a missing system BOM, are a check here instead of a banner. New checks: threats with no STRIDE category, threats with no MAESTRO layer, and `refId`s declared twice in one file.
 > - **Export.** One row per threat, with OWASP and MITRE ATLAS names from the repo's catalogues, and the licence of each catalogue used.
 
 BOM viewer v2 is a standalone web page for exploring a CycloneDX 2.0 system BOM and its threat-model BOMs (TM-BOMs). It joins the data sets so you can follow an item from the architecture to its threats, to the controls and standard requirements, and to the risks. It needs no install, no server and no network.
@@ -23,7 +23,7 @@ v2 sits next to [v1](../bom-viewer/README.md) and does not replace it. Which fea
 2. Select **Add BOMs**, or drop the JSON files on the page.
 3. Add one system BOM and any number of TM-BOMs.
 
-You can add or remove files at any time from the **Files** menu, and the pages update. Select **×** on a file to remove it, or **Clear all** to remove all files. If a file cannot be used (not valid JSON, not a CycloneDX 2.0 BOM, or already loaded), the page says which file and why, and carries on with the others. If the TM-BOMs were made from a system BOM that is not loaded, or two TM-BOMs use the same ID for different content, a note says so.
+You can add or remove files at any time from the **Files** menu, and the pages update. Select **×** on a file to remove it, or **Clear all** to remove all files. If a file cannot be used (not valid JSON, not a CycloneDX 2.0 BOM, or already loaded), the page says which file and why, and carries on with the others. If the TM-BOMs were made from a system BOM that is not loaded, or two TM-BOMs use the same ID for different content, the **Data checks** page says so.
 
 ### The pages
 
@@ -31,8 +31,8 @@ You can add or remove files at any time from the **Files** menu, and the pages u
 |---|---|
 | Overview | Totals for use cases, threats, controls, risks and data checks. Threats by STRIDE category and MAESTRO layer, split by use case: select a row to list those threats. The threats that miss a STRIDE or MAESTRO tag. The loaded files. |
 | Threats | One row per threat: use case, STRIDE, MAESTRO, risk (likelihood and impact of the highest risk that names it), what it affects, and its mitigations with their status. Search, filter by use case, tag or missing tag, and sort by risk, name, use case or BOM order. Then framework coverage, the most frequent weaknesses and the OWASP LLM Top 10 heatmap. |
-| Architecture | The system drawn by zone, with trust boundaries as red dashed lines. Each flow has one line per use case. Dots on a box show which use cases reach it. Numbers count the threats on each item. Select a use case to dim the rest. Select an item to see its threats and mitigations under the diagram. |
-| Data checks | 15 checks on the loaded BOMs, grouped into references and IDs, threat model, architecture, and controls and risks. Each is marked **Look** or **Clear**, with the items found. |
+| Architecture | The system drawn by zone, with trust boundaries as red dashed lines. Each flow has one line per use case. Dots on a box show which use cases reach it. Numbers count the threats on each item. Select a use case to dim the rest. Select an item to see its threats and mitigations under the diagram. The diagram fits the page width; **+** and **−** zoom, and **Full view** fills the window with the diagram above the details. |
+| Data checks | 16 checks on the loaded BOMs, grouped into loaded files, references and IDs, threat model, architecture, and controls and risks. Each is marked **Look** or **Clear**, with the items found. |
 | Export | One row per threat, joined across the data sets. Download as CSV, or print. |
 
 ### The details drawer
@@ -43,7 +43,7 @@ On the Architecture page, the details of a component, actor, flow, zone or trust
 
 ### Data checks
 
-The **Data checks** page runs 15 checks on whatever is loaded, such as threats with no STRIDE category, threats that no risk names, items with no threat, and references that cannot be followed. A finding describes the BOM data, not the system. The BOMs may be incomplete, or the gap may be intended. The viewer does not check the BOMs against the CycloneDX schema. To do that, run `validate_bom.py` from the cyclonedx skill.
+The **Data checks** page runs 16 checks on whatever is loaded, such as threats with no STRIDE category, threats that no risk names, items with no threat, and references that cannot be followed. A finding describes the BOM data, not the system. The BOMs may be incomplete, or the gap may be intended. The viewer does not check the BOMs against the CycloneDX schema. To do that, run `validate_bom.py` from the cyclonedx skill.
 
 ### Your data stays on your computer
 
@@ -130,7 +130,7 @@ They do not click through the page in a browser. The file picker, drag and drop,
 ## Limits
 
 - **Browser testing is partial.** The pages were rendered in Edge, in light and dark mode, with the three Clinician Scribe BOMs. The file picker, drag and drop, the CSV download, printing, keyboard-only use and screen readers have not been checked by hand, and Chrome, Firefox and Safari have not been tried.
-- **The tests have not run under pytest.** pytest was not installed where they were written. All 26 tests passed with a small stand-in runner that uses Node.js in WSL. Run them with pytest on your own machine.
+- **The tests have not run under pytest.** pytest was not installed where they were written. All 27 tests passed with a small stand-in runner that uses Node.js in WSL. Run them with pytest on your own machine.
 - **No schema validation.** The viewer does not check the BOMs against the CycloneDX 2.0 schema. Run `validate_bom.py` for that. See R3.2 in [REQUIREMENTS.md](REQUIREMENTS.md).
 - The Architecture layout suits zones joined in a line, as in the samples. A BOM with many zones, or with boundaries between zones that are not neighbours, will need its layout checked.
 - In the sample BOMs, all controls have the status "recommended", few threats are named by a risk, and the risks have no residual rating. The page shows what the BOMs say, so it cannot show what is implemented. That is a gap in the sample data, not in the page.

@@ -130,14 +130,14 @@ body.dragging .stage::after { content: "Drop the BOM files to add them"; positio
 /* ---------------------------------------------------------------- page layout */
 .wrap { flex: 1; min-height: 0; display: flex; }
 main { flex: 1; min-width: 0; overflow: auto; }
-.page { max-width: 1440px; margin: 0 auto; padding: 24px 32px 64px; }
+.page { padding: 24px 32px 64px; }
 .sec { padding: 28px 0; border-top: 1px solid var(--line); }
 .page > .sec:first-child, .kpis + .sec { border-top: 0; }
 .page > .sec:first-child { padding-top: 4px; }
 .sec-h { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 8px; }
 .sec-h.sub-h { margin: 24px 0 0; }
 .sec-h.sub-h h3 { margin: 0; }
-.lead { color: var(--muted); max-width: 90ch; margin: 4px 0 16px; }
+.lead { color: var(--muted); margin: 4px 0 16px; }
 .note-s, .sub { color: var(--muted); font-size: 12px; margin: 4px 0 8px; }
 .sub { margin: 2px 0 0; }
 .cols2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 48px; }
@@ -192,23 +192,36 @@ dl.facts.wide { grid-template-columns: minmax(160px, 240px) 1fr; }
 dl.facts dt { font-size: 12px; color: var(--muted); padding-top: 1px; }
 dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 
-/* ---------------------------------------------------------------- bar charts: 10 px marks, 2 px gaps, a 4 px rounded data end */
-.bars { display: flex; flex-direction: column; gap: 2px; }
-.bar-row { display: grid; grid-template-columns: minmax(120px, 240px) 1fr 40px; gap: 12px; align-items: center; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 14px; }
+/* ---------------------------------------------------------------- bar charts: 10 px marks, 2 px gaps, a 4 px rounded data end.
+   The labels have a fixed width, so one baseline can run down the chart where every bar starts.
+   The count sits right after the end of its bar; the track's right padding leaves room for it after a full-length bar. */
+.bars { --lw: 220px; position: relative; display: flex; flex-direction: column; gap: 2px; }
+.bars::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(6px + var(--lw) + 12px); width: 1px; background: var(--line-2); pointer-events: none; }
+@media (max-width: 600px) { .bars { --lw: 140px; } }
+.bar-row { display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 14px; }
 button.bar-row:hover { background: var(--surface-2); }
 .bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-l.alert { color: var(--alert); }
 .zero { color: var(--muted); }
-.bar-track { height: 10px; }
-.bar-fill { display: flex; gap: 2px; height: 10px; width: var(--w); }
+.bar-track { display: flex; align-items: center; gap: 8px; min-height: 20px; padding-right: 40px; }
+.bar-fill { flex: none; display: flex; gap: 2px; height: 10px; width: var(--w); }
 .bar-fill.solo { background: var(--seq); border-radius: 2px 4px 4px 2px; }
 .bar-fill .seg { flex: var(--f); min-width: 3px; background: var(--c); border-radius: 2px; }
 .bar-fill .seg:last-child { border-radius: 2px 4px 4px 2px; }
-.bar-n { text-align: right; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
+.bar-n { flex: none; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- architecture diagram */
 #svgwrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background-color: var(--surface); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 20px 20px; }
-#svgwrap svg { display: block; }
+#svgwrap svg { display: block; height: auto; width: calc(var(--sw) * var(--z, 1)); max-width: none; }
+#svgwrap[data-zoom="fit"] svg { width: 100%; }
+.zoom .btn.ghost { min-width: 32px; justify-content: center; padding: 0 8px; font-family: var(--mono); font-size: 14px; }
+/* Full view: the page fills the window under the header. The diagram spans the full width at the top, at most 65 % of
+   the height, and scrolls inside that if it is taller. The details of the selected item scroll in the space below it. */
+body.arch-full .page:has(#archsec) { position: fixed; z-index: 20; inset: 56px 0 0 0; display: flex; flex-direction: column; padding: 12px 24px 0; background: var(--bg); }
+body.arch-full #archsec { flex: none; display: flex; flex-direction: column; max-height: 65%; padding: 0 0 12px; border: 0; }
+body.arch-full #archsec .lead { display: none; }
+body.arch-full #svgwrap { min-height: 0; flex: 0 1 auto; }
+body.arch-full #archinfo { flex: 1; min-height: 0; overflow: auto; padding: 16px 0 32px; }
 svg text { font: 12px var(--sans); fill: var(--text); }
 .zone { fill: color-mix(in srgb, var(--surface-2) 70%, transparent); stroke: var(--line-2); stroke-dasharray: 3 4; }
 .zone-t, .grp-t { fill: var(--muted); font-weight: 600; letter-spacing: .08em; }

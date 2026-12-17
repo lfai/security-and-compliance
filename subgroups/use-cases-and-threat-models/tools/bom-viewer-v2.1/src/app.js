@@ -104,7 +104,8 @@
     if (!has) { $("status").textContent = ""; BomViews.clear(); return; }
     try {
       const built = BomModel.build(ordered().map((f) => ({ name: f.name, doc: f.doc })));
-      for (const n of built.notes) message("info", n);
+      // Notes about the loaded set (such as a missing system BOM) are shown on the Data checks page, not as banners.
+      built.data.notes = built.notes;
       BomViews.setData(built.data);
       const d = built.data;
       $("status").textContent = d.threats.length + " threats · " + d.controls.length + " controls · " + d.risks.length + " risks";

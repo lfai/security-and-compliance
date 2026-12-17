@@ -401,7 +401,8 @@ def test_data_checks_report_what_the_bom_does_not_say():
     assert checks["Threats with no control"] == []
     assert checks["Threats with no MAESTRO layer"] == ["threat:t2"]
     assert checks["refIds declared more than once in the same file"] == []
-    assert len(got["checks"]) == 15
+    assert checks["Problems with how the loaded files fit together"] == []
+    assert len(got["checks"]) == 16
 
 
 def test_trust_boundary_counts_the_threats_that_name_it():
@@ -482,3 +483,11 @@ def test_pages_set_no_inline_colours():
     assert not re.search(r"#[0-9a-fA-F]{6}\b", src), "views.js must not contain hex colours"
     for m in re.finditer(r'style="([^"]*)"', src):
         assert all(d.strip().startswith("--") for d in m.group(1).split(";") if d.strip()), m.group(0)
+
+
+def test_notes_about_the_loaded_files_are_a_data_check_not_a_banner():
+    got = run_page([as_file("tm.json", tm_bom())])
+    checks = {c["title"]: c["ids"] for c in got["checks"]}
+    found = checks["Problems with how the loaded files fit together"]
+    assert any("No system BOM" in n for n in found), found
+    assert not any("No system BOM" in (m or "") for m in got["messages"]), got["messages"]

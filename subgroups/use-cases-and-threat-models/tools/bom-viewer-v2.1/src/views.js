@@ -21,6 +21,8 @@ const BomViews = (function () {
 
   let D = null, ent, adj, riskThreats, entities, threatRisk, ucSlot;
   let sel = null, hist = [], tab = "overview", archSel = null, archUc = "";
+  // Diagram zoom: "fit" scales it to the width of the page; a number is a scale (1 = 100 %). archFull fills the window.
+  let archZoom = "fit", archFull = false;
   // Filters and sort order of the threats table, and the taxonomy of the OWASP heatmap.
   let thQ = "", thUc = "", thS = "", thM = "", thMiss = "", thSort = "risk", hmTax = "STRIDE";
   const resetThreatFilters = () => { thQ = ""; thUc = ""; thS = ""; thM = ""; thMiss = ""; };
@@ -69,7 +71,7 @@ const BomViews = (function () {
   const ref = (id, short) => {
     if (!ent[id]) return esc(id);
     const l = nm(id);
-    return `<button class="lnk" data-id="${esc(id)}" title="${esc(KIND1[ent[id].kind] + ": " + l)}">${esc(short ? trunc(l, 60) : l)}</button>`;
+    return `<button class="lnk" data-id="${esc(id)}" title="${esc(KIND1[ent[id].kind] + ": " + l)}">${esc(l)}</button>`;
   };
   const refs = (ids, short, col) => (ids.length ? `<span class="lnks${col ? " col" : ""}">${ids.map((i) => ref(i, short)).join("")}</span>` : '<span class="muted">none</span>');
   /** The one chip: something that needs attention. The text says what. */
@@ -85,7 +87,7 @@ const BomViews = (function () {
 
   // ------------------------------------------------------------------ data
   function setData(data) {
-    D = data; sel = null; hist = []; archSel = null; archUc = ""; resetThreatFilters();
+    D = data; sel = null; hist = []; archSel = null; archUc = ""; archZoom = "fit"; setFull(false); resetThreatFilters();
     ent = dict(); adj = dict();
     const add = (l, k, f) => l.forEach((o) => { if (!ent[o.id]) ent[o.id] = Object.assign({}, o, { kind: k, label: f ? f(o) : (o.name || String(o.id).split(":").pop()) }); });
     add(D.components, "component"); add(D.actors, "actor"); add(D.flows, "flow"); add(D.threats, "threat"); add(D.controls, "control"); add(D.risks, "risk");
@@ -201,6 +203,7 @@ const BomViews = (function () {
   // ------------------------------------------------------------------ pages
   function show(t) {
     tab = t;
+    if (t !== "arch") setFull(false);
     if (sel) { sel = null; hist = []; drawDetail(); }
     drawNav();
     VIEWS[t]();
@@ -219,13 +222,13 @@ const BomViews = (function () {
     return `<div class="bars">${rows.map((r) => {
       const tot = r.per.reduce((s, v) => s + v, 0);
       const segs = r.per.map((v, i) => (v ? `<span class="seg ${ucClass(ucs[i].id)}" style="--f:${v}" data-tip="${esc(r.label)} · ${esc(ucs[i].name)}: ${plural(v, "threat")}"></span>` : "")).join("");
-      return `<button type="button" class="bar-row" data-thjump="${esc(r.jump)}" data-tip="${esc(r.label)}: ${plural(tot, "threat")}. Select to list them."><span class="bar-l${r.none && tot ? " alert" : ""}${tot ? "" : " zero"}">${esc(r.label)}</span><span class="bar-track"><span class="bar-fill" style="--w:${(tot / mx * 100).toFixed(1)}%">${segs}</span></span><span class="bar-n${tot ? "" : " zero"}">${tot}</span></button>`;
+      return `<button type="button" class="bar-row" data-thjump="${esc(r.jump)}" data-tip="${esc(r.label)}: ${plural(tot, "threat")}. Select to list them."><span class="bar-l${r.none && tot ? " alert" : ""}${tot ? "" : " zero"}">${esc(r.label)}</span><span class="bar-track"><span class="bar-fill" style="--w:${(tot / mx * 100).toFixed(1)}%">${segs}</span><span class="bar-n${tot ? "" : " zero"}">${tot}</span></span></button>`;
     }).join("")}</div>`;
   }
   /** Bars for one series. rows: [label, value]. */
   function soloBars(rows) {
     const mx = Math.max(1, ...rows.map((r) => r[1]));
-    return `<div class="bars">${rows.map(([l, v]) => `<div class="bar-row static" data-tip="${esc(l)}: ${v}"><span class="bar-l${v ? "" : " zero"}">${esc(l)}</span><span class="bar-track"><span class="bar-fill solo" style="--w:${(v / mx * 100).toFixed(1)}%"></span></span><span class="bar-n${v ? "" : " zero"}">${v}</span></div>`).join("")}</div>`;
+    return `<div class="bars">${rows.map(([l, v]) => `<div class="bar-row static" data-tip="${esc(l)}: ${v}"><span class="bar-l${v ? "" : " zero"}">${esc(l)}</span><span class="bar-track"><span class="bar-fill solo" style="--w:${(v / mx * 100).toFixed(1)}%"></span><span class="bar-n${v ? "" : " zero"}">${v}</span></span></div>`).join("")}</div>`;
   }
 
   // ------------------------------------------------------------------ overview
@@ -457,7 +460,7 @@ const BomViews = (function () {
     const pos = dict(), colOf = dict(), nodeUcs = nodeUseCases();
     cols.forEach((c, ci) => c.items.forEach((id, i) => { colOf[id] = ci; pos[id] = { x: c.x + (cw - nw) / 2, y: headH + i * step }; }));
     const onUc = (id) => !archUc || (nodeUcs[id] && nodeUcs[id].has(archUc));
-    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="group" aria-label="Architecture diagram"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>`;
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="--sw:${W}px" data-w="${W}" data-h="${H}" role="group" aria-label="Architecture diagram"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>`;
     gx.forEach((o) => { if (o.g.nested) svg += `<rect class="grp" x="${o.x0}" y="8" width="${o.x1 - o.x0}" height="${H - 16}" rx="10"/><text class="grp-t" x="${o.x0 + 12}" y="28">${esc(trunc(o.g.name.toUpperCase(), 40))}</text>`; });
     cols.forEach((c) => {
       const can = c.id && ent[c.id];
@@ -509,9 +512,11 @@ const BomViews = (function () {
     svg += "</svg>";
     const ucs = D.usecases.filter((u) => D.flows.some((f) => f.usecases.includes(u.id)));
     const seg = ucs.length ? `<div class="seg-ctl" role="group" aria-label="Highlight a use case"><button type="button" data-archuc="" aria-pressed="${!archUc}">All use cases</button>${ucs.map((u) => `<button type="button" data-archuc="${esc(u.id)}" aria-pressed="${archUc === u.id}">${ucDot(u.id)}${esc(u.name)}</button>`).join("")}</div>` : "";
-    $("#main").innerHTML = `<div class="page"><section class="sec"><div class="sec-h"><h2>Architecture</h2>${seg}</div>
- <p class="lead">The system BOM drawn by zone. Each flow has one line per use case, in that use case's colour, and the dots on a box show which use cases reach it. Numbers count the threats on each item. Red dashed lines are trust boundaries. Select an item to see its threats and mitigations below the diagram.${skipped ? ` ${plural(skipped, "flow")} not drawn because an end is not placed in a zone.` : ""}</p>
+    const zoomCtl = `<div class="toolbar-r noprint zoom" role="group" aria-label="Diagram size"><button type="button" class="btn ghost" data-archzoom="out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" class="btn ghost" data-archzoom="fit" id="zoomlbl" title="Fit to the width">Fit</button><button type="button" class="btn ghost" data-archzoom="in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" class="btn" data-archfull id="fullbtn"></button></div>`;
+    $("#main").innerHTML = `<div class="page"><section class="sec" id="archsec"><div class="sec-h"><h2>Architecture</h2><span class="toolbar-r">${seg}${zoomCtl}</span></div>
+ <p class="lead">The system BOM drawn by zone. Each flow has one line per use case, in that use case's colour, and the dots on a box show which use cases reach it. Numbers count the threats on each item. Red dashed lines are trust boundaries. Select an item to see its threats and mitigations below the diagram. Use <b>Full view</b> to fill the window, with the diagram at the top and the details under it, or <b>+</b> and <b>−</b> to zoom.${skipped ? ` ${plural(skipped, "flow")} not drawn because an end is not placed in a zone.` : ""}</p>
  <div id="svgwrap">${svg}</div></section><section class="sec" id="archinfo">${archInfo()}</section></div>`;
+    applyZoom();
   }
 
   const flowBtn = (f) => `<button class="lnk" data-id="${esc(f.id)}" title="${esc(f.description || f.name)}">${esc(f.name)}</button><div class="muted small">${esc(nm(canon(f.source)))} → ${esc(nm(canon(f.destination)))}</div>`;
@@ -586,14 +591,44 @@ const BomViews = (function () {
   function archPick(id) {
     if (!ent[id]) return;
     archSel = id;
-    $("#archinfo").innerHTML = archInfo();
+    const info = $("#archinfo");
+    info.innerHTML = archInfo();
+    if (archFull) info.scrollTop = 0;
     refresh();
+  }
+  /** Show the diagram at the chosen zoom. "fit" scales it to the width it has; a number scales its natural size. */
+  function applyZoom() {
+    const w = $("#svgwrap");
+    if (!w || !w.dataset) return;
+    w.dataset.zoom = archZoom === "fit" ? "fit" : "z";
+    if (w.style && w.style.setProperty) w.style.setProperty("--z", archZoom === "fit" ? 1 : archZoom);
+    const l = $("#zoomlbl"); if (l) l.textContent = archZoom === "fit" ? "Fit" : Math.round(archZoom * 100) + "%";
+    const f = $("#fullbtn"); if (f) f.textContent = archFull ? "Exit full view" : "⤢ Full view";
+  }
+  /** The scale the diagram is drawn at now, also when it is fitted to the width. */
+  function currentScale() {
+    const svg = document.querySelector("#svgwrap svg");
+    if (!svg || !svg.getBoundingClientRect) return 1;
+    return svg.getBoundingClientRect().width / (+svg.dataset.w || 1);
+  }
+  function zoomBy(how) {
+    if (how === "fit") archZoom = "fit";
+    else archZoom = Math.min(3, Math.max(0.3, Math.round(currentScale() * (how === "in" ? 1.25 : 0.8) * 100) / 100));
+    applyZoom();
+  }
+  /** The full view: the diagram fills the window under the header, and the details sit beside it. */
+  function setFull(on) {
+    archFull = !!on;
+    if (document.body && document.body.classList) document.body.classList[archFull ? "add" : "remove"]("arch-full");
+    applyZoom();
   }
 
   // ------------------------------------------------------------------ data checks
   function checks() {
     const L = []; const add = (group, title, ids, of, note) => L.push({ group, title, ids, of, note });
-    const R = "References and IDs", T = "Threat model", A = "Architecture", C = "Controls and risks";
+    const F = "Loaded files", R = "References and IDs", T = "Threat model", A = "Architecture", C = "Controls and risks";
+    // The model's notes about the loaded set. The note about one ID with different content is the control-ID check below.
+    add(F, "Problems with how the loaded files fit together", (D.notes || []).filter((n) => !/^The same ID is used/.test(n)), null, "For example, a missing system BOM, or a threat-model BOM made from a different system BOM.");
     const un = new Set(); const chk = (l) => (l || []).forEach((x) => { if (typeof x === "string" && !ent[canon(x)]) un.add(x); });
     D.threats.forEach((t) => { chk(t.affects); chk(t.mitigations); chk(t.weaknesses); chk(t.patterns); });
     D.controls.forEach((c) => { chk(c.appliesTo); chk(c.satisfies); });
@@ -682,11 +717,14 @@ const BomViews = (function () {
       }
       if ((x = hit("[data-hmtax]"))) { hmTax = x.dataset.hmtax; return threatsV(); }
       if ((x = hit("[data-archuc]"))) { archUc = x.dataset.archuc; return arch(); }
+      if ((x = hit("[data-archzoom]"))) return zoomBy(x.dataset.archzoom);
+      if ((x = hit("[data-archfull]"))) { setFull(!archFull); return arch(); }
       if ((x = hit("[data-id]")) && x.closest("#main, #detail")) return pickItem(x.dataset.id);
     });
     document.addEventListener("keydown", (e) => {
       if (!D) return;
       if (e.key === "Escape" && sel) return closeDetail();
+      if (e.key === "Escape" && archFull) { setFull(false); return arch(); }
       if (e.key !== "Enter" && e.key !== " ") return;
       const d = e.target.closest && e.target.closest("g[data-id]");
       if (d) { e.preventDefault(); pickItem(d.dataset.id); }
