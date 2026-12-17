@@ -1,4 +1,4 @@
-# BOM viewer v2.1: user requirements
+# BOM viewer v2.2: user requirements
 
 This file lists what a user of the BOM viewer needs to do, as requirements the group can agree on.
 Each requirement has acceptance criteria and a test.
@@ -13,7 +13,7 @@ They were written for the people who build, review and use the threat models of 
 - **Requirement (R):** what the viewer must do so the user can do it. One user statement can have several requirements.
 - **Acceptance criteria:** the conditions that must all be true for the requirement to be met.
 - **Test:** how to check the criteria.
-  - **Automated** means a test in `tests/test_bom_viewer_v2_1.py` checks it. The test name is given.
+  - **Automated** means a test in `tests/test_bom_viewer_v2_2.py` checks it. The test name is given.
   - **Manual** means a person checks it in a browser with the sample BOMs. The steps are given.
 - **Status:**
 
@@ -35,7 +35,7 @@ The sample BOMs for the manual tests are the three Clinician Scribe BOMs: the sy
 | U1 | I want to see the system and every use case in it | Must | Met |
 | U2 | I want to know what threats I face, where I face them, and the mitigations | Must | Met |
 | U3 | I want to know if my BOMs have errors or missing information | Must | Partial |
-| U4 | I want to edit the BOMs, check them and save them | Could | Decision needed |
+| U4 | I want to edit the BOMs, check them and save them | Could | Partial |
 | U5 | I want to know which threats matter most | Must | Partial |
 | U6 | I want to know which mitigations are in place and which are only planned | Should | Partial |
 | U7 | I want to know who would attack, how, and what damage it would cause | Should | Partial |
@@ -204,42 +204,61 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 
 ## U4. I want to edit the BOMs, check them and save them
 
-**Status:** Decision needed. These requirements are a draft for the group to agree. They need decisions on:
+**Status:** Partial. v2.2 builds the first step: editing the threats, controls and risks of TM-BOMs, and saving by download. These parts are still open for the group to decide:
 
-- **Where the checks run.** `validate_bom.py` also checks BOM-Links, slice equality and threat-model rules against the CAPEC, CWE, ATLAS and NIST reference files. Porting all of that to the browser puts the same logic in two languages.
-- **System BOM changes.** Each TM-BOM holds a copy of its slice of the system BOM. An edit to the system BOM must update or flag every TM-BOM that copies it.
-- **Saving.** All browsers can download a new file. Only Chrome and Edge can write back to the original file.
-- **Versions.** A saved BOM may need a new `version`, because BOM-Links name the version.
+- **Where the schema check runs.** `validate_bom.py` also checks BOM-Links, slice equality and threat-model rules against the CAPEC, CWE, ATLAS and NIST reference files. Porting all of that to the browser puts the same logic in two languages. In the first step, the form checks only the fields it edits, and the user runs `validate_bom.py` on the saved file.
+- **System BOM changes.** Each TM-BOM holds a copy of its slice of the system BOM. An edit to the system BOM must update or flag every TM-BOM that copies it. The first step does not edit the system BOM.
+- **Saving.** All browsers can download a new file. Only Chrome and Edge can write back to the original file. The first step downloads.
+- **Adding and deleting items.** The first step edits existing items only.
 - **Scope.** A separate editor tool may be simpler than editing inside the viewer.
 
 ### R4.1 Edit an item
 
-**Acceptance criteria (draft)**
+**Acceptance criteria**
 
-- The user can change the fields of a threat, control or risk in a form.
-- The user can add and remove the links of an item (for example a threat's `affects` and `mitigations`) by picking from the loaded items.
-- The user can undo an edit.
+- The details drawer of a threat, control or risk from a TM-BOM has an **Edit** button. Items of the system BOM have none.
+- The user can change the fields of the item in a form. Lists and tags offer only the values of the CycloneDX 2.0 schema.
+- The user can add and remove the links of an item (for example a threat's `affects` and `mitigations`) by picking from the items the same TM-BOM declares.
+- The user can undo and redo an edit.
+- A custom value, and every field the form does not show, stays as it was unless the user changes it.
 
-**Test (draft):** Automated: edit, undo and redo in the page script, and compare the BOM before and after.
+**Test**
+
+- Automated: `test_the_drawer_offers_edit_for_tm_bom_items_only`, `test_links_offered_are_the_items_declared_in_the_same_file`, `test_a_tm_bom_without_its_architecture_slice_links_to_the_system_bom_items`, `test_undo_and_redo_step_through_the_edits`, `test_values_the_form_does_not_know_are_kept_unless_changed`.
+- Manual: load the sample BOMs, open a threat on the **Threats** page, select **Edit**, tick a MAESTRO layer, and select **Apply changes**. The table shows the new layer. Select **Undo**, and the layer goes away.
+
+**Status:** Met for threats, controls and risks of TM-BOMs. Not met for the system BOM, other parts of a TM-BOM, or adding and deleting items.
 
 ### R4.2 Check again after each edit
 
-**Acceptance criteria (draft)**
+**Acceptance criteria**
 
-- After each edit, the data checks (R3.3, R3.4) and the schema check (R3.2) run again.
-- New findings show next to the field that caused them.
+- After each edit, the data checks (R3.3, R3.4) run again, and the pages update.
+- A value that breaks a schema rule for that field (an empty required field, a value that is not allowed) shows an error next to the field, and the edit cannot be applied.
+- A change that a data check would report (for example a broken link, or a threat with no control) shows a warning next to the field.
+- The schema check (R3.2) runs again after each edit.
 
-**Test (draft):** Automated: an edit that breaks a reference produces a finding.
+**Test**
+
+- Automated: `test_an_edit_changes_the_bom_and_the_data_checks_run_again`, `test_an_edit_that_breaks_a_rule_is_refused_and_a_broken_link_is_reported`.
+
+**Status:** Partial. The full schema check does not run in the browser (see R3.2). Run `validate_bom.py` on the saved file.
 
 ### R4.3 Save the BOM
 
-**Acceptance criteria (draft)**
+**Acceptance criteria**
 
-- The user can save each changed BOM as a JSON file.
-- The saved file differs from the original only in the edited fields, and in `version` and `metadata.timestamp` if the group decides so.
+- The user can save each changed BOM as a JSON file. The **Files** menu marks each changed file.
+- The saved file differs from the original only in the edited fields, and in `version` and `metadata.timestamp`. The user can choose to keep `version` and `metadata.timestamp` as they were.
 - Key order and formatting stay as they were, so a `git diff` shows only the edit.
+- The page warns before it closes while a changed file has not been saved.
 
-**Test (draft):** Automated: load, edit one field, save, and compare the two files.
+**Test**
+
+- Automated: `test_saving_changes_only_the_edited_field_and_the_version`, `test_download_without_a_version_bump_keeps_the_version`, `test_the_layout_of_the_file_is_kept`.
+- Manual: edit a threat in a sample TM-BOM, select **Download changed files**, replace the original with the download, and run `git diff`. Only the edited lines, `version` and `timestamp` change.
+
+**Status:** Met, by download. Writing back to the original file is not built.
 
 ## U5. I want to know which threats matter most
 
@@ -270,7 +289,7 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 
 - Manual: open the risks view, and check that the sample risks appear in the right cells.
 
-**Status:** Not met. The v2.0 Risks page has this, but v2.1 does not show it. The sample BOMs have 4 risks for 26 threats, so most threats are not rated (see the data checks).
+**Status:** Not met. The v2.0 Risks page has this, but v2.2 does not show it. The sample BOMs have 4 risks for 26 threats, so most threats are not rated (see the data checks).
 
 ## U6. I want to know which mitigations are in place and which are only planned
 
@@ -388,7 +407,7 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 
 - Automated: a view test with a requirement that has no control.
 
-**Status:** Not met in v2.1. The v2.0 Standards page has a first version. The **Data checks** page already lists requirements with no control.
+**Status:** Not met in v2.2. The v2.0 Standards page has a first version. The **Data checks** page already lists requirements with no control.
 
 ## U12. I want to compare the use cases
 
@@ -528,7 +547,8 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 - Tables, charts and the diagram sit on one panel colour: a step darker than the page in light mode, and a step lighter in dark mode.
 - Summary tiles wrap their text, so nothing is cut off.
 - Text, tables and the diagram use the full width of the window. Names wrap instead of being cut short.
-- Charts sit side by side on wide windows and stack on narrow ones.
+- A table with few, short columns, such as the data checks, is only as wide as its content, so the counts sit next to the names.
+- Charts sit side by side on wide windows and stack on narrow ones. Two charts side by side have the same height, the height of the taller one.
 - Bar charts have a baseline where the bars start, and each count sits right after its bar.
 - Banners are used only for problems with a file the user just added. Findings about the data are on the **Data checks** page.
 - The header holds the title, the page tabs, a **Files** menu and the theme button. The file list opens from the **Files** menu.

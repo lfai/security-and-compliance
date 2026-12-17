@@ -84,7 +84,7 @@
     box.replaceChildren();
     for (const f of ordered()) {
       const i = files.indexOf(f);
-      const role = f.role === "system" ? "system BOM" : "TM-BOM" + (typeof f.useCase === "string" ? " · " + f.useCase.replace(/^usecase:/, "") : "");
+      const role = f.role === "system" ? "system" : "threat model" + (typeof f.useCase === "string" ? " · " + f.useCase.replace(/^usecase:/, "") : "");
       box.append(el("span", { class: "file", title: f.path },
         el("span", { class: "dot", style: "background: var(" + (f.role === "system" ? "--c-system" : "--c-threat") + ")" }),
         el("span", { class: "nm", text: f.name }),
@@ -96,7 +96,6 @@
   let notesShown = [];
   function update() {
     renderFileList();
-    $("fcount").textContent = String(files.length);
     const has = files.length > 0;
     $("clear").disabled = !has;
     $("empty").hidden = has;
@@ -104,11 +103,10 @@
     if (!has) { $("status").textContent = ""; BomViews.clear(); return; }
     try {
       const built = BomModel.build(ordered().map((f) => ({ name: f.name, doc: f.doc })));
-      // Notes about the loaded set (such as a missing system BOM) are shown on the Data checks page, not as banners.
-      built.data.notes = built.notes;
+      for (const n of built.notes) message("info", n);
       BomViews.setData(built.data);
       const d = built.data;
-      $("status").textContent = d.threats.length + " threats · " + d.controls.length + " controls · " + d.risks.length + " risks";
+      $("status").textContent = files.length + (files.length === 1 ? " BOM · " : " BOMs · ") + d.threats.length + " threats · " + d.controls.length + " controls · " + d.risks.length + " risks";
     } catch (e) {
       BomViews.clear();
       $("status").textContent = "";
@@ -137,32 +135,8 @@
     addFiles(Array.from(ev.dataTransfer.files));
   }
 
-  // ---------------------------------------------------------------- theme
-  // The page follows the computer's light or dark setting. The button cycles: follow the computer, light, dark.
-  // The choice is kept in this browser only, and the page works when storage is blocked.
-  const THEMES = [["", "follows the computer", "◐"], ["light", "light", "☀"], ["dark", "dark", "☾"]];
-  function applyTheme(v) {
-    const t = THEMES.find((x) => x[0] === v) || THEMES[0];
-    if (t[0]) document.documentElement.setAttribute("data-theme", t[0]); else document.documentElement.removeAttribute("data-theme");
-    $("theme").textContent = t[2];
-    $("theme").title = "Theme: " + t[1];
-  }
-  function savedTheme() { try { return localStorage.getItem("bom-viewer-theme") || ""; } catch (e) { return ""; } }
-  applyTheme(savedTheme());
-  $("theme").addEventListener("click", () => {
-    const cur = document.documentElement.getAttribute("data-theme") || "";
-    const next = THEMES[(THEMES.findIndex((x) => x[0] === cur) + 1) % THEMES.length][0];
-    applyTheme(next);
-    try { localStorage.setItem("bom-viewer-theme", next); } catch (e) { /* storage blocked: the choice lasts for this visit */ }
-  });
-
   // ---------------------------------------------------------------- start
   BomViews.start();
-  // Close the files menu when a click lands outside it.
-  document.addEventListener("click", (ev) => {
-    const m = $("filesmenu");
-    if (m.open && ev.target.closest && !ev.target.closest("#filesmenu")) m.open = false;
-  });
   window.addEventListener("dragover", onDragOver);
   window.addEventListener("drop", onDrop);
   $("pick").addEventListener("change", (ev) => {
