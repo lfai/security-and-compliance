@@ -1,0 +1,1863 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="generator" content="bom-viewer-v2: build_viewer_v2.py">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>CycloneDX BOM viewer v2</title>
+<!-- Built by build_viewer_v2.py from src/shell.html. Edit the files in src/ and rebuild; do not edit bom-viewer-v2.html. -->
+<style>
+:root {
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f0f2f5; --text: #1b1f24; --muted: #5b6470;
+  --border: #d9dde3; --accent: #2457c5; --accent-text: #ffffff; --focus: #2457c5;
+  --err: #b3261e; --err-bg: #fbe9e7; --warn: #8a5a00; --warn-bg: #fff4d6; --info: #3c5a85; --info-bg: #e8eef8;
+  --ok: #1f7a3f; --ok-bg: #e3f3e8; --c-system: #2f6fd6; --c-threat: #c4372b;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { display: flex; flex-direction: column; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button, .btn { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.bar { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.bar h1 { font-size: 16px; margin: 0; white-space: nowrap; }
+.bar .spacer { flex: 1; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs button { border: 1px solid var(--border); background: var(--surface); padding: 4px 11px; border-radius: 6px; }
+.tabs button[aria-pressed="true"] { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.files { display: flex; flex-wrap: wrap; gap: 6px; order: 9; flex-basis: 100%; }
+.files:empty { display: none; }
+.file { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); border-radius: 999px; padding: 1px 4px 1px 9px; background: var(--surface-2); font-size: 12.5px; max-width: 520px; }
+.file .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.file .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file .role { color: var(--muted); white-space: nowrap; }
+.file button { border: 0; background: none; color: var(--muted); border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; font-size: 15px; }
+.file button:hover { background: var(--border); color: var(--text); }
+.status { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; border: 1px solid var(--border); background: var(--surface-2); border-radius: 6px; padding: 3px 12px; font-size: 13px; white-space: nowrap; }
+.btn:hover:not(:disabled) { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.btn:disabled { opacity: .5; cursor: default; }
+.btn:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#messages { display: flex; flex-direction: column; gap: 4px; padding: 0 16px; }
+#messages:not(:empty) { padding-top: 8px; }
+.msg { border-radius: 8px; padding: 6px 12px; font-size: 13.5px; display: flex; gap: 10px; align-items: baseline; }
+.msg.error { color: var(--err); background: var(--err-bg); }
+.msg.info { color: var(--info); background: var(--info-bg); }
+.msg button { margin-left: auto; border: 0; background: none; color: inherit; font-size: 15px; }
+.stage { flex: 1; min-height: 0; position: relative; display: flex; flex-direction: column; }
+#empty { height: 100%; overflow: auto; padding: 40px 20px; }
+.drop { max-width: 760px; margin: 0 auto; background: var(--surface); border: 2px dashed var(--border); border-radius: 12px; padding: 32px 36px; }
+.drop h2 { font-size: 18px; margin: 0 0 8px; }
+.drop p { margin: 0 0 12px; color: var(--muted); }
+.drop ul { margin: 0 0 16px; padding-left: 20px; color: var(--muted); }
+.drop li { margin: 3px 0; }
+body.dragging .stage::after { content: "Drop the BOM files to add them"; position: absolute; inset: 10px; display: flex; align-items: center; justify-content: center;
+  background: color-mix(in srgb, var(--accent) 12%, transparent); border: 2px dashed var(--accent); border-radius: 12px; font-size: 18px; color: var(--accent); pointer-events: none; }
+body.dragging .drop { border-color: var(--accent); }
+.wrap { flex: 1; min-height: 0; display: flex; }
+main { flex: 1; min-width: 0; overflow: auto; padding: 14px 16px; }
+aside { width: 400px; flex: none; overflow: auto; background: var(--surface); border-left: 1px solid var(--border); padding: 12px 14px; }
+@media (max-width: 900px) { aside { position: fixed; inset: 0; width: auto; z-index: 5; } }
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 12px; }
+h2 { font-size: 15px; margin: 0 0 4px; }
+h3 { font-size: 12px; margin: 14px 0 4px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.muted { color: var(--muted); } .small { font-size: 12px; }
+.note { background: var(--info-bg); color: var(--info); border-radius: 6px; padding: 7px 10px; font-size: 13px; margin-bottom: 12px; }
+.chip { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--border); background: var(--surface-2); margin: 1px 2px 1px 0; }
+.chip.t { background: var(--err-bg); color: var(--err); border-color: transparent; } .chip.c { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.chip.w { background: var(--warn-bg); color: var(--warn); border-color: transparent; } .chip.i { background: var(--info-bg); color: var(--info); border-color: transparent; }
+button.ref { border: 1px solid var(--border); background: var(--surface); border-radius: 6px; padding: 1px 8px; margin: 2px 3px 2px 0; font-size: 12.5px; text-align: left; }
+button.ref:hover { border-color: var(--accent); color: var(--accent); }
+button.ref.k-threat { border-left: 4px solid #c4372b; } button.ref.k-control { border-left: 4px solid #1f7a3f; }
+button.ref.k-risk, button.ref.k-damage, button.ref.k-scenario { border-left: 4px solid #8a5a00; }
+button.ref.k-req, button.ref.k-weakness, button.ref.k-pattern { border-left: 4px solid #7c6bb3; }
+button.ref.k-component, button.ref.k-actor, button.ref.k-flow, button.ref.k-zone, button.ref.k-boundary, button.ref.k-usecase, button.ref.k-party { border-left: 4px solid #2f6fd6; }
+.list { max-height: calc(100vh - 230px); overflow: auto; padding: 6px; }
+.item { display: flex; justify-content: space-between; gap: 8px; width: 100%; border: 0; background: none; text-align: left; padding: 5px 8px; border-radius: 6px; }
+.item:hover { background: var(--surface-2); } .item[aria-current="true"] { background: var(--info-bg); color: var(--info); }
+.badge { min-width: 22px; text-align: center; border-radius: 10px; font-size: 12px; padding: 0 6px; background: var(--surface-2); border: 1px solid var(--border); }
+.badge.hot { background: var(--err-bg); color: var(--err); border-color: transparent; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; } .kpi b { display: block; font-size: 22px; line-height: 1.2; }
+.src { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.chain { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chain button { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 8px 12px; min-width: 120px; text-align: center; }
+.chain button:hover { border-color: var(--accent); } .chain button b { display: block; font-size: 20px; }
+.chain .arrow { color: var(--muted); font-size: 12px; text-align: center; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 12px; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
+td.h { text-align: center; min-width: 44px; } td.h.cl { cursor: pointer; } td.h.cl:hover { outline: 2px solid var(--accent); }
+td.n { text-align: right; white-space: nowrap; }
+details.ids summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+.lvl { padding: 0 8px; border-radius: 10px; font-size: 12px; }
+.lvl.high, .lvl.very-high, .lvl.certain, .lvl.catastrophic, .lvl.critical { background: var(--err-bg); color: var(--err); }
+.lvl.medium, .lvl.moderate, .lvl.major { background: var(--warn-bg); color: var(--warn); }
+.lvl.low, .lvl.very-low, .lvl.negligible { background: var(--ok-bg); color: var(--ok); }
+input[type=search], select { font: inherit; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); }
+.row2 { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.btn.on { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+.card { border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; margin: 6px 0; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-bottom: 1px solid var(--border); }
+.steps .n { flex: none; width: 24px; height: 24px; border-radius: 12px; background: var(--info-bg); color: var(--info); text-align: center; font-weight: 600; line-height: 24px; }
+.bars .row { display: grid; grid-template-columns: 150px 1fr 28px; gap: 8px; align-items: center; margin: 3px 0; font-size: 13px; }
+.bars .b2 { height: 12px; background: #6b4fbb; border-radius: 3px; }
+/* zone strip */
+.strip { display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; }
+.sgrp { border: 1px dashed #8aa4d6; border-radius: 10px; padding: 8px; display: flex; flex-wrap: wrap; gap: 8px; flex: 1 1 auto; }
+.sgrp > .cap { width: 100%; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--info); font-weight: 600; }
+.szone { background: var(--surface-2); border: 1px dashed #b9c0ca; border-radius: 8px; padding: 6px 8px; min-width: 150px; flex: 1 1 150px; }
+.szone .zn { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+.sbox { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; text-align: left; border: 1px solid #2f6fd6; border-radius: 6px; padding: 3px 8px; margin: 3px 0; font-size: 12.5px; }
+.sbox:hover { outline: 2px solid var(--accent); } .sbox .n { font-weight: 600; min-width: 20px; text-align: right; }
+.bnds { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.bnds button { border: 1px solid var(--border); border-left: 3px dashed #c4372b; background: var(--surface); border-radius: 6px; padding: 1px 8px; font-size: 12.5px; }
+.bnds button:hover { border-color: var(--accent); }
+.bnds b { color: #b3261e; }
+.leg { display: flex; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); margin-top: 8px; flex-wrap: wrap; }
+.leg i { display: inline-block; width: 16px; height: 12px; border: 1px solid #2f6fd6; border-radius: 3px; }
+/* architecture */
+#svgwrap { overflow: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; }
+svg text { font: 12px system-ui, sans-serif; fill: #1b1f24; }
+.zone { fill: #f0f2f5; stroke: #b9c0ca; stroke-dasharray: 4 3; } .grpbox { fill: none; stroke: #8aa4d6; stroke-dasharray: 2 4; }
+.bnd { stroke: #c4372b; stroke-width: 2; stroke-dasharray: 8 5; }
+.node { cursor: pointer; } .node rect { stroke: #2f6fd6; stroke-width: 1.5; } .node.sel rect { stroke: #2457c5; stroke-width: 3.5; }
+.edge { fill: none; stroke: #7c8693; stroke-width: 1.4; } .edge.sel { stroke: #2457c5; stroke-width: 3; } .edge.tf { stroke-dasharray: 5 3; }
+@media print { .bar, #messages, aside, .noprint { display: none !important; } main { overflow: visible; } .wrap { display: block; } }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>CycloneDX BOM viewer <span class="muted">v2</span></h1>
+  <nav class="tabs" id="tabs" aria-label="View" hidden></nav>
+  <span class="status" id="status" role="status"></span>
+  <span class="spacer"></span>
+  <label class="btn primary">Add BOMs<input type="file" id="pick" class="sr-only" multiple accept=".json,application/json"></label>
+  <button class="btn" type="button" id="clear" disabled>Clear</button>
+  <div class="files" id="files" aria-label="Loaded BOMs"></div>
+</header>
+<div id="messages" aria-live="polite"></div>
+<div class="stage">
+  <div id="empty">
+    <div class="drop">
+      <h2>Load a system BOM and its threat-model BOMs</h2>
+      <p>Drop the CycloneDX 2.0 JSON files on this page, or select <b>Add BOMs</b>. Add one system BOM and any number of threat-model BOMs (TM-BOMs). You can add or remove files at any time, and the views update.</p>
+      <p>The views join the data sets, so you can follow an item from the architecture to its threats, controls, standard requirements and risks:</p>
+      <ul>
+        <li><b>Overview</b>: what is loaded, how the data connects, and checks on the data.</li>
+        <li><b>Architecture</b>, <b>Explorer</b>, <b>Use cases</b>, <b>Heatmap</b>, <b>Risks</b>, <b>Standards</b> and <b>Export</b>.</li>
+      </ul>
+      <p>The files stay on this computer. The page reads them in the browser and sends nothing over the network.</p>
+    </div>
+  </div>
+  <div class="wrap" id="app" hidden><main id="main"></main><aside id="detail" hidden></aside></div>
+</div>
+<script>
+// BOM analysis for the BOM viewer: a JavaScript port of the analysis in
+// .bob/skills/cyclonedx/scripts/visualise_bom.py (and the helpers it takes
+// from validate_bom.py).
+//
+// buildData() returns the same data object as visualise_bom.py, and
+// renderPage() puts it into the visualise_bom.html template the same way.
+// tests/test_bom_viewer.py checks that the two produce identical pages, so a
+// change to the Python analysis must be made here too.
+//
+// The port follows Python's rules where JavaScript differs: string order by
+// code point, Python's whitespace set, json.dumps formatting, and `$` in a
+// regular expression also matching before a final newline.
+//
+// Runs in a browser (global BomAnalysis) and in Node (module.exports).
+"use strict";
+
+const BomAnalysis = (function () {
+  const GENERATOR = "cyclonedx skill: visualise_bom.py";
+  const ROOT_KEY = "root:bom";
+  const TEXT_LIMIT = 320;
+  const JSON_LIMIT = 6000;
+  const MODULE_ORDER = ["party", "usecase", "component", "definition", "inventories", "blueprint", "data",
+    "common", "threat", "weakness", "standard", "requirement", "control", "risk", "annotation"];
+  const OBJ = /^#\/\$defs\/([^/]+)\/\$defs\/([^/]+)\n?$/;
+  const BOMLINK = /^urn:cdx:(?<serial>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/(?<version>[1-9][0-9]*)(?:#(?<ref>[^\n]+))?\n?$/;
+  const SERIAL = /^urn:uuid:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\n?$/;
+  // Schema definitions whose instances are references, and what they accept.
+  const REF_KINDS = new Map([
+    ["refLinkType", "local"],
+    ["elementLink", "either"],
+    ["bomLinkElementType", "bomlink"],
+    ["bomLinkDocumentType", "bomlink"],
+    ["bomLink", "bomlink"],
+  ]);
+  const SLICE_SECTIONS = ["blueprints", "definitions.components", "definitions.useCases"];
+  const TRIMMED_LISTS = ["relatedAssets", "actors", "requirements", "businessObjectives"];
+  const DROPPED_FROM_USE_CASES = ["requirements", "businessObjectives"];
+  const STATUS_TEXT = {
+    dangling: "'{v}' does not match any refId in this document",
+    misplaced: "BOM-Link '{v}' is not allowed here; this field takes a refId in this document",
+    malformed: "malformed BOM-Link '{v}'",
+    "bad-fragment": "the fragment of '{v}' is not a refId in the linked BOM",
+    "old-version": "'{v}' links to an older version of the linked BOM",
+    "not-loaded": "'{v}' links to a BOM that is not loaded",
+  };
+  const STATUS_SEV = {
+    dangling: "error", misplaced: "error", malformed: "error", "bad-fragment": "error",
+    "old-version": "warn", "not-loaded": "info",
+  };
+
+  // ------------------------------------------------------- Python semantics
+
+  const hasOwn = (obj, key) => Object.prototype.hasOwnProperty.call(obj, key);
+  const isDict = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  const isStr = (x) => typeof x === "string";
+  const isIndex = (x) => typeof x === "number";
+  const asList = (x) => (Array.isArray(x) ? x : []);
+  const dict = () => Object.create(null);
+
+  /** dict.get(key, dflt) on a parsed JSON object; dflt for anything that is not a dict. */
+  function get(obj, key, dflt) {
+    return isDict(obj) && hasOwn(obj, key) ? obj[key] : (dflt === undefined ? null : dflt);
+  }
+
+  function truthy(x) {
+    if (x === null || x === undefined || x === false) return false;
+    if (typeof x === "number") return x !== 0;
+    if (typeof x === "string" || Array.isArray(x)) return x.length > 0;
+    if (typeof x === "object") return Object.keys(x).length > 0;
+    return true;
+  }
+  const or = (a, b) => (truthy(a) ? a : b);
+
+  /** Python's str() for the JSON values a BOM can hold. */
+  function str(x) {
+    if (x === null || x === undefined) return "None";
+    if (x === true) return "True";
+    if (x === false) return "False";
+    if (typeof x === "number") return pyNumber(x, true);
+    if (typeof x === "string") return x;
+    return dumps(x);
+  }
+
+  // Characters Python's str.split() and str.strip() treat as whitespace.
+  const WS = "\\t\\n\\x0b\\x0c\\r\\x1c-\\x1f \\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000";
+  const WS_RUN = new RegExp("[" + WS + "]+");
+  const WS_END = new RegExp("[" + WS + "]+$");
+  const WS_ENDS = new RegExp("^[" + WS + "]+|[" + WS + "]+$", "g");
+  const strip = (s) => s.replace(WS_ENDS, "");
+
+  function codePoints(s) { return Array.from(s); }
+
+  function clip(text, limit) {
+    limit = limit === undefined ? TEXT_LIMIT : limit;
+    text = str(text).split(WS_RUN).filter((x) => x !== "").join(" ");
+    if (text.length <= limit) return text;
+    const cps = codePoints(text);
+    return cps.length <= limit ? text : cps.slice(0, limit - 1).join("").replace(WS_END, "") + "…";
+  }
+
+  /** Compare strings by code point, as Python does (JavaScript compares UTF-16 code units). */
+  function cmp(a, b) {
+    if (a === b) return 0;
+    const n = Math.min(a.length, b.length);
+    for (let i = 0; i < n; i++) {
+      let x = a.charCodeAt(i), y = b.charCodeAt(i);
+      if (x === y) continue;
+      x = x >= 0xe000 ? x - 0x800 : (x >= 0xd800 ? x + 0x2000 : x);
+      y = y >= 0xe000 ? y - 0x800 : (y >= 0xd800 ? y + 0x2000 : y);
+      return x - y;
+    }
+    return a.length - b.length;
+  }
+
+  function lstrip(s, chars) {
+    let i = 0;
+    while (i < s.length && chars.includes(s[i])) i++;
+    return s.slice(i);
+  }
+
+  function count(s, sub) { return s.split(sub).length - 1; }
+
+  /** Python's == for JSON values: deep, and True == 1. */
+  function pyEq(a, b) {
+    const num = (x) => typeof x === "number" || typeof x === "boolean";
+    if (num(a) && num(b)) return Number(a) === Number(b);
+    if (Array.isArray(a) || Array.isArray(b)) {
+      return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => pyEq(x, b[i]));
+    }
+    if (isDict(a) || isDict(b)) {
+      if (!isDict(a) || !isDict(b)) return false;
+      const ka = Object.keys(a), kb = Object.keys(b);
+      return ka.length === kb.length && ka.every((k) => hasOwn(b, k) && pyEq(a[k], b[k]));
+    }
+    return a === b;
+  }
+
+  /** Python type of a parsed JSON value. JSON.parse cannot tell 1.0 from 1, so both are "int". */
+  function pyType(x) {
+    if (x === null) return "none";
+    if (typeof x === "boolean") return "bool";
+    if (typeof x === "number") return Number.isInteger(x) ? "int" : "float";
+    if (typeof x === "string") return "str";
+    return Array.isArray(x) ? "list" : "dict";
+  }
+
+  function pyNumber(x, asStr) {
+    if (Number.isInteger(x)) return Math.abs(x) < 1e16 ? String(x) : BigInt(x).toString();
+    if (!Number.isFinite(x)) { // JSON.parse never returns these
+      if (Number.isNaN(x)) return asStr ? "nan" : "NaN";
+      return (x < 0 ? "-" : "") + (asStr ? "inf" : "Infinity");
+    }
+    const abs = Math.abs(x);
+    if (abs < 1e-4 || abs >= 1e16) {
+      const [mant, exp] = x.toExponential().split("e");
+      const sign = exp[0] === "-" ? "-" : "+";
+      const digits = exp.replace(/^[+-]/, "");
+      return mant + "e" + sign + (digits.length < 2 ? "0" + digits : digits);
+    }
+    return String(x);
+  }
+
+  const ESC = { "\\": "\\\\", "\"": "\\\"", "\b": "\\b", "\f": "\\f", "\n": "\\n", "\r": "\\r", "\t": "\\t" };
+  function pyJsonString(s) {
+    return "\"" + s.replace(/[\x00-\x1f\\"]/g, (c) => ESC[c] || "\\u" + c.charCodeAt(0).toString(16).padStart(4, "0")) + "\"";
+  }
+
+  /**
+   * json.dumps(value, ensure_ascii=False, indent=indent, separators=seps, sort_keys=sortKeys).
+   * Leave seps null for Python's defaults.
+   */
+  function dumps(value, indent, seps, sortKeys) {
+    indent = indent === undefined ? null : indent;
+    const [itemSep, keySep] = seps || (indent === null ? [", ", ": "] : [",", ": "]);
+    function enc(x, level) {
+      if (x === null || x === undefined) return "null";
+      if (x === true) return "true";
+      if (x === false) return "false";
+      if (typeof x === "number") return pyNumber(x, false);
+      if (typeof x === "string") return pyJsonString(x);
+      let parts, open, close;
+      if (Array.isArray(x)) {
+        if (!x.length) return "[]";
+        parts = x.map((v) => enc(v, level + 1));
+        open = "["; close = "]";
+      } else {
+        const keys = Object.keys(x);
+        if (!keys.length) return "{}";
+        if (sortKeys) keys.sort(cmp);
+        parts = keys.map((k) => pyJsonString(k) + keySep + enc(x[k], level + 1));
+        open = "{"; close = "}";
+      }
+      if (indent === null) return open + parts.join(itemSep) + close;
+      const inner = "\n" + " ".repeat(indent * (level + 1));
+      return open + inner + parts.join(itemSep + inner) + "\n" + " ".repeat(indent * level) + close;
+    }
+    return enc(value, 0);
+  }
+
+  const pkey = (path) => JSON.stringify(path);
+
+  // ---------------------------------------------------------- path helpers
+
+  function shortModule(key) {
+    if (key.startsWith("cyclonedx-") && key.endsWith("-2.0")) {
+      return key.slice("cyclonedx-".length, Math.max(0, key.length - "-2.0".length));
+    }
+    return key;
+  }
+
+  /** Field label: ['useCases', 0, 'flows', 2] or ['useCases', '[]', ...] -> 'useCases[].flows[]'. */
+  function label(parts) {
+    let out = "";
+    for (const p of parts) {
+      if (isIndex(p) || p === "[]") out += "[]";
+      else out += out ? "." + p : p;
+    }
+    return out;
+  }
+
+  function fmt(path) {
+    let out = "";
+    for (const p of path) out += isIndex(p) ? "[" + p + "]" : (out ? "." + p : p);
+    return out || "(root)";
+  }
+
+  /** Inverse of fmt for the paths this tool writes. */
+  function parsePath(text) {
+    if (text === "(root)") return [];
+    const out = [];
+    for (const m of text.matchAll(/([^.[\]]+)|\[(\d+)\]/g)) out.push(m[2] ? parseInt(m[2], 10) : m[1]);
+    return out;
+  }
+
+  function at(doc, path) {
+    let node = doc;
+    for (const p of path) node = node[p];
+    return node;
+  }
+
+  function lastSegment(ref) { return ref.slice(ref.lastIndexOf("/") + 1); }
+
+  // ---------------------------------------------------------------- schema
+
+  /** Lookups on the bundled schema shared by the BOM and schema maps. */
+  class Schema {
+    constructor(root) {
+      this.root = root;
+      this._keys = new Map();
+      this._refId = new Map();
+      this._objects = null;
+    }
+
+    resolve(ref) {
+      let node = this.root;
+      for (const part of lstrip(ref, "#/").split("/")) {
+        if (!isDict(node) || !hasOwn(node, part)) throw new Error("schema has no " + ref);
+        node = node[part];
+      }
+      return node;
+    }
+
+    /** Properties of an object definition, including those it takes through allOf. */
+    props(node, seen) {
+      seen = seen || [];
+      const out = new Map(Object.entries(get(node, "properties", {})));
+      for (const branch of asList(get(node, "allOf", []))) {
+        if (!isDict(branch)) continue;
+        const ref = get(branch, "$ref");
+        if (isStr(ref) && ref.startsWith("#/") && !seen.includes(ref)) {
+          for (const [k, v] of this.props(this.resolve(ref), seen.concat([ref]))) out.set(k, v);
+        }
+        for (const [k, v] of this.props(branch, seen)) out.set(k, v);
+      }
+      return out;
+    }
+
+    /** 'module:object' for a $ref to an object definition, else null. */
+    objectKey(ref) {
+      if (this._keys.has(ref)) return this._keys.get(ref);
+      const m = OBJ.exec(ref);
+      let key = null;
+      if (m && this.props(this.resolve(ref)).size) key = shortModule(m[1]) + ":" + m[2];
+      this._keys.set(ref, key);
+      return key;
+    }
+
+    declaresRefid(key) {
+      if (key === ROOT_KEY) return false;
+      if (this._refId.has(key)) return this._refId.get(key);
+      const i = key.indexOf(":");
+      const node = this.root.$defs["cyclonedx-" + key.slice(0, i) + "-2.0"].$defs[key.slice(i + 1)];
+      const out = this.props(node).has("refId");
+      this._refId.set(key, out);
+      return out;
+    }
+
+    objects() {
+      if (!this._objects) this._objects = schemaObjects(this);
+      return this._objects;
+    }
+  }
+
+  // ---------------------------------------------------------- BOM analysis
+
+  /**
+   * Walk a BOM alongside the schema. Returns [refs, types]:
+   *   refs   [path, value, kind, [objectKey, fieldParts]] for each reference;
+   *   types  pkey(path) -> schema object keys the value at that path was matched to.
+   */
+  function walkBom(doc, schema) {
+    const refs = [], seen = new Set(), types = new Map();
+
+    function visit(inst, node, path, ctx, depth) {
+      if (depth > 60 || !isDict(node)) return;
+      const ref = get(node, "$ref");
+      if (isStr(ref) && ref.startsWith("#/")) {
+        const kind = REF_KINDS.get(lastSegment(ref));
+        if (kind && isStr(inst)) {
+          const isLink = inst.startsWith("urn:cdx:");
+          let found;
+          if (kind === "local" && isLink) found = "misplaced";
+          else if (kind === "bomlink" && !isLink) found = null;
+          else found = isLink ? "bomlink" : "local";
+          if (found) {
+            const key = JSON.stringify([path, inst, found]);
+            if (!seen.has(key)) {
+              seen.add(key);
+              refs.push([path.slice(), inst, found, ctx]);
+            }
+          }
+          return;
+        }
+        const okey = schema.objectKey(ref);
+        let inner = ctx;
+        if (okey) {
+          if (isDict(inst)) {
+            const pk = pkey(path);
+            if (!types.has(pk)) types.set(pk, []);
+            if (!types.get(pk).includes(okey)) types.get(pk).push(okey);
+          }
+          if (ctx[1].length) inner = [okey, []]; // a new object; at the same path it is a base the outer object extends
+        }
+        visit(inst, schema.resolve(ref), path, inner, depth + 1);
+      }
+      for (const kw of ["allOf", "oneOf", "anyOf"]) {
+        for (const branch of asList(get(node, kw, []))) visit(inst, branch, path, ctx, depth + 1);
+      }
+      if (hasOwn(node, "then")) visit(inst, node.then, path, ctx, depth + 1);
+      if (isDict(inst)) {
+        const props = get(node, "properties", {});
+        for (const k of Object.keys(inst)) {
+          if (isDict(props) && hasOwn(props, k)) visit(inst[k], props[k], path.concat([k]), [ctx[0], ctx[1].concat([k])], depth + 1);
+        }
+      } else if (Array.isArray(inst) && isDict(get(node, "items"))) {
+        inst.forEach((v, i) => visit(v, node.items, path.concat([i]), [ctx[0], ctx[1].concat(["[]"])], depth + 1));
+      }
+    }
+
+    visit(doc, schema.root, [], [ROOT_KEY, []], 0);
+    return [refs, types];
+  }
+
+  /** [path, object] for every object with a string refId, in document order. */
+  function declared(doc) {
+    const out = [];
+    (function walk(inst, path) {
+      if (isDict(inst)) {
+        if (isStr(get(inst, "refId"))) out.push([path, inst]);
+        for (const k of Object.keys(inst)) walk(inst[k], path.concat([k]));
+      } else if (Array.isArray(inst)) {
+        inst.forEach((v, i) => walk(v, path.concat([i])));
+      }
+    })(doc, []);
+    return out;
+  }
+
+  function elementType(schema, candidates) {
+    for (const key of candidates) if (schema.declaresRefid(key)) return key;
+    return candidates.length ? candidates[0] : "unknown:element";
+  }
+
+  function displayName(obj) {
+    for (const key of ["name", "title", "text", "description"]) {
+      const v = get(obj, key);
+      if (isStr(v) && strip(v)) return clip(v, 90);
+    }
+    return "";
+  }
+
+  function rawJson(obj) {
+    const text = dumps(obj, 2);
+    if (text.length <= JSON_LIMIT) return text;
+    const cps = codePoints(text);
+    return cps.length <= JSON_LIMIT ? text : cps.slice(0, JSON_LIMIT).join("") + "\n… (truncated)";
+  }
+
+  function docRole(doc) {
+    return ["threats", "controls", "risks"].some((k) => truthy(get(doc, k))) ? "threat-model" : "system";
+  }
+
+  function useCaseOf(doc) {
+    const md = or(get(doc, "metadata"), {});
+    for (const prop of asList(or(get(md, "properties", []), []))) {
+      if (isDict(prop) && get(prop, "name") === "lfai:threat-model:use-case") return get(prop, "value");
+    }
+    return null;
+  }
+
+  /** Map refId -> [section, object] for objects under the given sections. */
+  function objectsByRefid(doc, sections) {
+    const found = new Map();
+    function walk(inst, section) {
+      if (isDict(inst)) {
+        const rid = get(inst, "refId");
+        if (isStr(rid) && !found.has(rid)) found.set(rid, [section, inst]);
+        for (const k of Object.keys(inst)) walk(inst[k], section);
+      } else if (Array.isArray(inst)) {
+        for (const v of inst) walk(v, section);
+      }
+    }
+    for (const section of sections) {
+      let node = doc;
+      for (const part of section.split(".")) node = isDict(node) ? get(node, part) : null;
+      if (node !== null) walk(node, section);
+    }
+    return found;
+  }
+
+  /** A copy of an element without the back-links the slicer adds. */
+  function comparable(obj, sysSerial) {
+    obj = JSON.parse(JSON.stringify(obj));
+    if (sysSerial && Array.isArray(get(obj, "externalReferences"))) {
+      const prefix = "urn:cdx:" + sysSerial + "/";
+      obj.externalReferences = obj.externalReferences.filter((r) => !(get(r, "type") === "bom" && str(get(r, "url", "")).startsWith(prefix)));
+      if (!obj.externalReferences.length) delete obj.externalReferences;
+    }
+    return obj;
+  }
+
+  /** [path, a, b] of the first difference, or null. Lists compare in order. */
+  function firstDifference(a, b, path) {
+    path = path || "";
+    if (pyType(a) !== pyType(b)) return [lstrip(path, "."), a, b];
+    if (isDict(a)) {
+      const keys = Array.from(new Set(Object.keys(a).concat(Object.keys(b)))).sort(cmp);
+      for (const k of keys) {
+        if (!hasOwn(a, k) || !hasOwn(b, k)) {
+          return [lstrip(path + "." + k, "."), hasOwn(a, k) ? a[k] : "(missing)", hasOwn(b, k) ? b[k] : "(missing)"];
+        }
+        const d = firstDifference(a[k], b[k], path + "." + k);
+        if (d) return d;
+      }
+      return null;
+    }
+    if (Array.isArray(a)) {
+      if (a.length !== b.length) return [lstrip(path, ".") + " (length)", a.length, b.length];
+      for (let i = 0; i < a.length; i++) {
+        const d = firstDifference(a[i], b[i], path + "[" + i + "]");
+        if (d) return d;
+      }
+      return null;
+    }
+    return a === b ? null : [lstrip(path, "."), a, b];
+  }
+
+  /**
+   * First difference between a sliced copy and the system BOM element it copies, or null.
+   * Ignores what slice_use_case.py is allowed to change: its back-links, the
+   * reference lists it trims to the slice, and the use-case fields it drops.
+   */
+  function sliceDifference(obj, sysObj, section, sysSerial) {
+    const here = comparable(obj, sysSerial), there = comparable(sysObj, sysSerial);
+    for (const key of TRIMMED_LISTS) {
+      const a = get(here, key), b = get(there, key);
+      if (Array.isArray(a) && Array.isArray(b) && pyEq(b.filter((x) => a.some((y) => pyEq(x, y))), a)) {
+        here[key] = null;
+        there[key] = null;
+      }
+    }
+    if (section === "definitions.useCases") {
+      for (const key of DROPPED_FROM_USE_CASES) if (!hasOwn(here, key)) delete there[key];
+    }
+    return firstDifference(here, there);
+  }
+
+  function resolveRef(rec, i, value, kind, ids, bySerial, docs) {
+    if (kind === "misplaced") { rec.st = "misplaced"; return; }
+    if (kind === "local") {
+      rec.t = ids[i].has(value) ? ids[i].get(value) : null;
+      rec.st = rec.t ? "ok" : "dangling";
+      return;
+    }
+    const m = BOMLINK.exec(value);
+    if (!m) { rec.st = "malformed"; return; }
+    if (!bySerial.has(m.groups.serial)) { rec.st = "not-loaded"; return; }
+    const target = bySerial.get(m.groups.serial);
+    rec.td = target;
+    const frag = m.groups.ref;
+    if (frag) {
+      rec.t = ids[target].has(frag) ? ids[target].get(frag) : null;
+      if (!rec.t) { rec.st = "bad-fragment"; return; }
+    } else {
+      rec.st = "doc";
+    }
+    if (m.groups.version !== docs[target].version) rec.st = "old-version";
+  }
+
+  /**
+   * Build the page data for the BOMs in `files`.
+   * files: [{name, path, doc}]; name is the file name, path is how the page shows where it came from.
+   */
+  function analyse(files, schema) {
+    const docs = [], elements = [], refs = [], copies = [], problems = [];
+    const bySerial = new Map();
+    const walked = [];
+
+    files.forEach((f, i) => {
+      const m = SERIAL.exec(str(get(f.doc, "serialNumber", "")));
+      const serial = m ? m[1] : null;
+      if (serial) {
+        if (bySerial.has(serial)) {
+          problems.push({ sev: "error", doc: i, text: "has the same serialNumber as " + files[bySerial.get(serial)].path });
+        } else {
+          bySerial.set(serial, i);
+        }
+      } else {
+        problems.push({ sev: "info", doc: i, text: "has no serialNumber, so no other BOM can BOM-Link to it" });
+      }
+      docs.push({ i, name: f.name, path: f.path, serial, version: str(get(f.doc, "version", 1)),
+        role: docRole(f.doc), useCase: useCaseOf(f.doc) });
+      walked.push(walkBom(f.doc, schema));
+    });
+
+    // Declared elements, keyed "doc|path".
+    const ids = []; // per doc: refId -> element key (first declaration)
+    files.forEach((f, i) => {
+      const docIds = new Map();
+      const types = walked[i][1];
+      for (const [p, obj] of declared(f.doc)) {
+        const key = i + "|" + fmt(p);
+        const rid = obj.refId;
+        if (docIds.has(rid)) {
+          const first = docIds.get(rid);
+          problems.push({ sev: "error", doc: i, el: key,
+            text: "refId '" + rid + "' is declared more than once (first at " + first.slice(first.indexOf("|") + 1) + ")" });
+        } else {
+          docIds.set(rid, key);
+        }
+        elements.push({ k: key, d: i, id: rid, t: elementType(schema, types.get(pkey(p)) || []),
+          p: fmt(p), n: displayName(obj), x: isStr(get(obj, "description")) ? clip(obj.description) : "",
+          j: rawJson(obj) });
+      }
+      ids.push(docIds);
+    });
+    const elementPaths = files.map((_, i) => new Set(elements.filter((e) => e.d === i).map((e) => pkey(parsePath(e.p)))));
+
+    // References.
+    const pseudo = new Map();
+    files.forEach((f, i) => {
+      const docRefs = walked[i][0];
+      const owners = elementPaths[i];
+      const trimIndex = (p) => (isIndex(p[p.length - 1]) ? p.slice(0, -1) : p);
+      // Group references by the object that holds them, to find relationship-style
+      // objects: {"ref": subject, "<kind>": [targets]} with no refId of their own.
+      const holders = new Map();
+      for (const [p] of docRefs) {
+        const q = trimIndex(p);
+        const hk = pkey(q.slice(0, -1));
+        if (!holders.has(hk)) holders.set(hk, new Set());
+        holders.get(hk).add(q[q.length - 1]);
+      }
+      for (const [p, value, kind, [okey, fparts]] of docRefs) {
+        let owner = null;
+        for (let n = p.length; n >= 0; n--) {
+          if (owners.has(pkey(p.slice(0, n)))) { owner = p.slice(0, n); break; }
+        }
+        if (owner === null) {
+          let cut = 1;
+          for (let n = 0; n < p.length; n++) if (isIndex(p[n])) { cut = n + 1; break; }
+          owner = p.slice(0, cut);
+          const pk = i + "|" + fmt(owner);
+          if (!pseudo.has(pk)) {
+            let obj = at(f.doc, owner);
+            obj = isDict(obj) ? obj : {};
+            const cands = walked[i][1].get(pkey(owner)) || [];
+            pseudo.set(pk, { k: pk, d: i, id: null, t: cands.length ? cands[0] : "unknown:element",
+              p: fmt(owner), n: displayName(obj), x: "", j: rawJson(obj) });
+          }
+        }
+        const ownerEl = i + "|" + fmt(owner);
+        const q = trimIndex(p);
+        const holder = q.slice(0, -1), field = q[q.length - 1];
+        let source = ownerEl, via = null, flabel = label(p.slice(owner.length));
+        const fieldsHere = holders.get(pkey(holder)) || new Set();
+        const holderIsOwner = pkey(holder) === pkey(owner);
+        if (!holderIsOwner && fieldsHere.has("ref") && fieldsHere.size > 1 && field !== "ref") {
+          const subject = get(at(f.doc, holder), "ref");
+          if (isStr(subject) && ids[i].has(subject)) {
+            source = ids[i].get(subject);
+            via = ownerEl;
+            flabel = field;
+          }
+        }
+        const rec = { s: source, f: flabel, sf: okey + "." + label(fparts), val: value,
+          kind, p: fmt(p), t: null, st: "ok" };
+        if (via) rec.v = via;
+        if (!holderIsOwner && field === "ref" && fieldsHere.size > 1) rec.role = "subject";
+        resolveRef(rec, i, value, kind, ids, bySerial, docs);
+        refs.push(rec);
+      }
+    });
+    elements.push(...pseudo.values());
+
+    // Slice copies: elements of a threat-model BOM's system slice against the system BOM.
+    files.forEach((f, i) => {
+      const doc = f.doc;
+      let sysI = null;
+      for (const r of asList(or(get(doc, "externalReferences", []), []))) {
+        const m = get(r, "type") === "bom" ? BOMLINK.exec(str(get(r, "url", ""))) : null;
+        if (m && bySerial.has(m.groups.serial) && bySerial.get(m.groups.serial) !== i) {
+          sysI = bySerial.get(m.groups.serial);
+          break;
+        }
+        if (m) {
+          problems.push({ sev: "info", doc: i, text: "links to BOM urn:cdx:" + m.groups.serial + ", " +
+            "which is not loaded; pass it too to see the references across them" });
+        }
+      }
+      if (sysI === null) return;
+      docs[i].system = sysI;
+      const system = files[sysI].doc;
+      const sysSerial = docs[sysI].serial;
+      const back = asList(or(get(system, "externalReferences", []), [])).filter((r) => {
+        if (get(r, "type") !== "threat-model") return false;
+        const m = BOMLINK.exec(str(get(r, "url", "")));
+        return m && m.groups.serial === docs[i].serial;
+      });
+      if (!back.length) {
+        problems.push({ sev: "error", doc: i, text: docs[sysI].name + " has no threat-model external " +
+          "reference to this TM-BOM (slice_use_case.py adds one when it writes a TM-BOM; " +
+          "--link adds one to an existing TM-BOM)" });
+      } else {
+        const version = BOMLINK.exec(str(back[0].url)).groups.version;
+        if (version !== docs[i].version) {
+          problems.push({ sev: "warn", doc: i, text: docs[sysI].name + " links to version " + version +
+            " of this TM-BOM, which is now version " + docs[i].version });
+        }
+      }
+      const sysObjs = objectsByRefid(system, SLICE_SECTIONS);
+      const containers = new Set(asList(get(doc, "blueprints", [])).filter(isDict).map((b) => get(b, "refId")));
+      for (const [rid, [section, obj]] of objectsByRefid(doc, SLICE_SECTIONS)) {
+        const here = ids[i].has(rid) ? ids[i].get(rid) : null;
+        if (!sysObjs.has(rid) || !ids[sysI].has(rid)) {
+          problems.push({ sev: "error", doc: i, el: here,
+            text: "'" + rid + "' is in the system slice (" + section + ") but not in " + docs[sysI].name });
+          continue;
+        }
+        let diff = null;
+        if (!containers.has(rid)) {
+          const d = sliceDifference(obj, sysObjs.get(rid)[1], section, sysSerial);
+          if (d) {
+            const [where, a, b] = d;
+            diff = (where || "(object)") + ": " + clip(dumps(a), 120) + " here, " +
+              clip(dumps(b), 120) + " in the system BOM";
+          }
+        }
+        copies.push({ a: here, b: ids[sysI].get(rid), drift: diff });
+        if (diff) problems.push({ sev: "error", doc: i, el: here, text: "'" + rid + "' differs from " + docs[sysI].name + " at " + diff });
+      }
+    });
+
+    for (const r of refs) {
+      const sev = hasOwn(STATUS_SEV, r.st) ? STATUS_SEV[r.st] : null;
+      if (sev) {
+        problems.push({ sev, doc: parseInt(r.s.split("|")[0], 10), el: r.s,
+          text: r.p + ": " + STATUS_TEXT[r.st].split("{v}").join(str(r.val)) });
+      }
+    }
+
+    const types = dict();
+    for (const t of Array.from(new Set(elements.map((e) => e.t))).sort(cmp)) {
+      const c = t.indexOf(":");
+      types[t] = { label: t.slice(c + 1), module: t.slice(0, c) };
+    }
+    return { docs, elements, refs, copies, problems, types };
+  }
+
+  // ------------------------------------------------------- schema analysis
+
+  function accepts(kinds) {
+    if (kinds.has("either") || (kinds.has("local") && kinds.has("bomlink"))) return "either";
+    return kinds.size === 1 && kinds.has("bomlink") ? "bomlink" : "local";
+  }
+
+  /** Every object definition: fields, reference fields and contained objects. */
+  function schemaObjects(schema) {
+    const objects = dict();
+    const defs = [[ROOT_KEY, schema.root, "CycloneDX BOM", get(schema.root, "description", "")]];
+    for (const mkey of Object.keys(schema.root.$defs)) {
+      const mod = schema.root.$defs[mkey];
+      for (const [oname, node] of Object.entries(get(mod, "$defs", {}))) {
+        if (isDict(node) && schema.props(node).size) {
+          defs.push([shortModule(mkey) + ":" + oname, node, get(node, "title", ""), get(node, "description", "")]);
+        }
+      }
+    }
+
+    for (const [key, node, title, desc] of defs) {
+      const fields = new Map(), contains = new Map();
+
+      const walk = (n, fpath, fdesc, seen, top) => {
+        if (!isDict(n)) return;
+        const d = or(get(n, "description"), fdesc);
+        const ref = get(n, "$ref");
+        if (isStr(ref) && ref.startsWith("#/")) {
+          const kind = REF_KINDS.get(lastSegment(ref));
+          if (kind) {
+            const f = label(fpath);
+            if (!fields.has(f)) fields.set(f, { f, kinds: new Set(), desc: clip(or(d, ""), 400) });
+            fields.get(f).kinds.add(kind);
+            return;
+          }
+          const okey = schema.objectKey(ref);
+          if (okey && fpath.length && !top) {
+            const f = label(fpath);
+            if (!contains.has(f)) contains.set(f, new Set());
+            contains.get(f).add(okey);
+          } else if (!seen.has(ref)) {
+            walk(schema.resolve(ref), fpath, d, new Set([...seen, ref]), top);
+          }
+        }
+        for (const kw of ["allOf", "oneOf", "anyOf"]) {
+          for (const b of asList(get(n, kw, []))) walk(b, fpath, d, seen, top);
+        }
+        for (const kw of ["then", "else"]) walk(get(n, kw), fpath, d, seen, top);
+        for (const [k, v] of Object.entries(get(n, "properties", {}))) {
+          walk(v, fpath.concat([k]), isDict(v) ? get(v, "description") : null, seen, false);
+        }
+        if (isDict(get(n, "items"))) walk(n.items, fpath.concat(["[]"]), d, seen, false);
+      };
+
+      walk(node, [], null, new Set(), true);
+      const c = key.indexOf(":");
+      objects[key] = {
+        k: key, m: key.slice(0, c), o: key.slice(c + 1), title,
+        desc: clip(or(desc, ""), 600), refId: schema.declaresRefid(key),
+        fields: Array.from(fields.values()).sort((a, b) => cmp(a.f, b.f))
+          .map((f) => ({ f: f.f, accepts: accepts(f.kinds), desc: f.desc })),
+        contains: Array.from(contains.entries()).sort((a, b) => cmp(a[0], b[0]))
+          .map(([f, ts]) => ({ f, t: Array.from(ts).sort(cmp) })),
+      };
+    }
+
+    // Where each object sits in a BOM. Collect paths from the root, then show at
+    // most three: lists of the object first (where it is declared, such as
+    // definitions.components[]), then the shortest.
+    const found = new Map();
+    const queue = [[ROOT_KEY, ""]];
+    for (let qi = 0; qi < queue.length; qi++) {
+      const [key, where] = queue[qi];
+      if (count(where, ".") > 8) continue;
+      for (const cont of hasOwn(objects, key) ? objects[key].contains : []) {
+        const nxt = where ? where + "." + cont.f : cont.f;
+        for (const t of cont.t) {
+          if (t === ROOT_KEY) continue;
+          if (!found.has(t)) found.set(t, []);
+          const list = found.get(t);
+          if (list.length < 12 && !list.includes(nxt)) {
+            list.push(nxt);
+            queue.push([t, nxt]);
+          }
+        }
+      }
+    }
+    const depth = (p) => count(p, ".") + count(p, "[]");
+    for (const key of Object.keys(objects)) {
+      const paths = (found.get(key) || []).slice().sort((a, b) =>
+        (Number(!a.endsWith("[]")) - Number(!b.endsWith("[]"))) || (depth(a) - depth(b)) || cmp(a, b));
+      objects[key].at = paths.slice(0, 3);
+    }
+    return objects;
+  }
+
+  function schemaData(schema, bom, observedFrom) {
+    const objects = schema.objects();
+    const types = new Map(bom.elements.map((e) => [e.k, e.t]));
+    const observed = new Map();
+    for (const r of bom.refs) {
+      if (!r.t) continue;
+      if (!observed.has(r.sf)) observed.set(r.sf, new Map());
+      const c = observed.get(r.sf), t = types.get(r.t);
+      c.set(t, (c.get(t) || 0) + 1);
+    }
+    const order = new Map(MODULE_ORDER.map((m, n) => [m, n]));
+    const rank = (m) => (order.has(m) ? order.get(m) : 99);
+    const modules = Array.from(new Set(Object.values(objects).map((o) => o.m).filter((m) => m !== "root")))
+      .sort((a, b) => (rank(a) - rank(b)) || cmp(a, b));
+    const common = get(get(schema.root.$defs, "cyclonedx-common-2.0", {}), "$defs", {});
+    const observedOut = dict();
+    for (const [sf, c] of observed) {
+      observedOut[sf] = dict();
+      for (const [t, n] of c) observedOut[sf][t] = n;
+    }
+    const refKinds = dict();
+    for (const [name, kind] of REF_KINDS) {
+      refKinds[name] = { accepts: kind, desc: clip(get(get(common, name, {}), "description", ""), 400) };
+    }
+    return { objects, modules: ["root"].concat(modules), observed: observedOut, observedFrom, refKinds };
+  }
+
+  // ---------------------------------------------------------------- output
+
+  /** True when a parsed file is a CycloneDX 2.0 BOM, the only format the map takes. */
+  function isCycloneDx2(doc) {
+    return get(doc, "specFormat") === "CycloneDX" && str(get(doc, "specVersion")) === "2.0";
+  }
+
+  /** The page data visualise_bom.py builds for `visualise_bom.py bom <files>`. */
+  function buildData(files, schema) {
+    const bom = analyse(files, schema);
+    const data = { mode: "bom", generator: GENERATOR, schema: schemaData(schema, bom, files.map((f) => f.name)) };
+    return Object.assign(data, bom);
+  }
+
+  /** The template with the data in place of its marker, as visualise_bom.py render() writes it. */
+  function renderPage(template, data) {
+    let blob = dumps(data, null, [",", ":"], true);
+    // Keep BOM text from closing the script element or opening a comment.
+    blob = blob.replace(/</g, "\\u003c").replace(/>/g, "\\u003e").replace(/&/g, "\\u0026")
+      .replace(/\u2028/g, "\\u2028").replace(/\u2029/g, "\\u2029");
+    const marker = "/*__DATA__*/null";
+    const n = template.indexOf(marker);
+    if (n < 0) throw new Error("the page template has no data marker");
+    return template.slice(0, n) + blob + template.slice(n + marker.length);
+  }
+
+  return {
+    GENERATOR,
+    Schema,
+    prepareSchema: (root) => new Schema(root),
+    analyse,
+    buildData,
+    renderPage,
+    isCycloneDx2,
+    docRole,
+    useCaseOf,
+    dumps,
+    // Python-semantics helpers, shared with threats.js.
+    py: { get, truthy, or, str, strip, cmp, hasOwn, isDict, WS },
+  };
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = BomAnalysis;
+
+</script>
+<script>
+// BOM model for BOM viewer v2.
+//
+// build(files) takes the loaded BOMs, [{name, doc}], and returns {data, notes}.
+// `data` is the object that every v2 view reads: the architecture from the
+// system BOM (zones, boundaries, actors, components, flows, use cases) and the
+// threats, controls, risks, scenarios, standards and review notes from the
+// threat-model BOMs (TM-BOMs). `notes` are plain-language warnings about the
+// loaded set, such as a missing system BOM.
+//
+// It reads the BOMs only. It does not change them and does not validate them
+// against the schema. Missing sections count as empty, so a partial BOM still
+// loads. Which file is a system BOM and which is a TM-BOM comes from
+// BomAnalysis.docRole() in analysis.js, the same rule v1 uses.
+"use strict";
+
+const BomModel = (function () {
+  const asList = (x) => (Array.isArray(x) ? x : []);
+  const isDict = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
+  const text = (x) => (typeof x === "string" ? x : "");
+  const dict = () => Object.create(null); // ids come from the BOM, so "__proto__" must be a plain key
+  const IMPACT_ORDER = ["negligible", "low", "moderate", "major", "catastrophic"]; // CycloneDX 2.0 impact levels
+  const sec = (doc, key) => (isDict(doc[key]) ? doc[key] : {});
+
+  const level = (x) => (isDict(x) && typeof x.level === "string" ? x.level : "");
+  const afterColon = (id) => { const s = text(id); const i = s.indexOf(":"); return i < 0 ? s : s.slice(i + 1); };
+  const plain = (id) => afterColon(id).replace(/-/g, " ").replace(/\b[a-z]/g, (c) => c.toUpperCase());
+  const nice = (id) => plain(id).replace(/\bAi\b/g, "AI").replace(/\bEhr\b/g, "EHR");
+
+  /** JSON text with sorted keys, to compare two objects regardless of key order. */
+  function stable(x) {
+    if (Array.isArray(x)) return "[" + x.map(stable).join(",") + "]";
+    if (isDict(x)) return "{" + Object.keys(x).sort().map((k) => JSON.stringify(k) + ":" + stable(x[k])).join(",") + "}";
+    return JSON.stringify(x);
+  }
+  function uniqueBy(list, key) {
+    const seen = new Set(), out = [];
+    for (const x of list) {
+      const k = key(x);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(x);
+    }
+    return out;
+  }
+  /** A copy of `node` with every string that is a key of `map` replaced by its value. */
+  function rename(node, map) {
+    if (typeof node === "string") return map.has(node) ? map.get(node) : node;
+    if (Array.isArray(node)) return node.map((x) => rename(x, map));
+    if (isDict(node)) {
+      const o = dict();
+      for (const k of Object.keys(node)) o[k] = rename(node[k], map);
+      return o;
+    }
+    return node;
+  }
+
+  /** The objects of a TM-BOM that have their own refId and can clash with another TM-BOM's. */
+  function ownObjects(doc) {
+    const th = sec(doc, "threats"), rk = sec(doc, "risks");
+    return [].concat(asList(doc.controls), asList(th.threats), asList(th.threatScenarios), asList(rk.risks), asList(rk.damageScenarios))
+      .filter((x) => isDict(x) && text(x.refId));
+  }
+
+  function useCaseId(f) {
+    const u = BomAnalysis.useCaseOf(f.doc);
+    return typeof u === "string" && u ? u : "file:" + f.name.replace(/\.json$/i, "");
+  }
+
+  function build(files) {
+    const notes = [];
+    const sysFiles = files.filter((f) => BomAnalysis.docRole(f.doc) === "system");
+    let tmFiles = files.filter((f) => BomAnalysis.docRole(f.doc) !== "system");
+
+    // ---- which system BOM, and does each TM-BOM belong to it
+    if (sysFiles.length > 1) notes.push("More than one system BOM is loaded. The architecture comes from " + sysFiles[0].name + ".");
+    if (!sysFiles.length && tmFiles.length) notes.push("No system BOM is loaded. The architecture is taken from the threat-model BOMs, which each carry the part of the system they cover.");
+    const serial = sysFiles.length ? text(sysFiles[0].doc.serialNumber) : "";
+    for (const f of tmFiles) {
+      for (const p of asList(sec(f.doc, "metadata").properties)) {
+        if (!isDict(p) || p.name !== "lfai:threat-model:system-bom") continue;
+        const m = /^urn:cdx:([^/]+)/.exec(text(p.value));
+        if (m && sysFiles.length && !serial.endsWith(m[1])) notes.push(f.name + " was made from a different system BOM than the one loaded (" + m[1] + ").");
+        else if (m && !sysFiles.length) notes.push(f.name + " was made from the system BOM " + m[1] + ", which is not loaded.");
+      }
+    }
+
+    // ---- architecture
+    const arch = sysFiles.length ? [sysFiles[0]] : tmFiles;
+    const bps = arch.flatMap((f) => asList(f.doc.blueprints)).filter(isDict);
+    const collect = (key) => uniqueBy(bps.flatMap((b) => asList(b[key])).filter((x) => isDict(x) && text(x.refId)), (x) => x.refId);
+    const zonesRaw = collect("zones"), actorsRaw = collect("actors"), flowsRaw = collect("flows"), boundsRaw = collect("boundaries");
+    const zoneIds = new Set(zonesRaw.map((z) => z.refId));
+    const aggregates = dict(), realizes = dict(), zoneOf = dict();
+    for (const r of bps.flatMap((b) => asList(b.relationships))) {
+      if (!isDict(r) || !text(r.ref)) continue;
+      for (const m of asList(r.aggregates)) {
+        if (typeof m !== "string") continue;
+        (aggregates[r.ref] = aggregates[r.ref] || []).push(m);
+        if (!zoneIds.has(m)) zoneOf[m] = r.ref;
+      }
+      for (const x of asList(r.realizes)) if (typeof x === "string") realizes[x] = r.ref;
+    }
+    const flowUseCases = dict();
+    for (const u of bps.flatMap((b) => asList(b.useCases))) {
+      if (!isDict(u)) continue;
+      for (const fl of asList(u.flows)) (flowUseCases[fl] = flowUseCases[fl] || []).push(u.ref);
+    }
+    const defsOf = (f) => sec(f.doc, "definitions");
+    const components = uniqueBy(arch.flatMap((f) => asList(defsOf(f).components)).filter((x) => isDict(x) && text(x.refId)), (x) => x.refId);
+    const useCases = uniqueBy(arch.flatMap((f) => asList(defsOf(f).useCases)).filter((x) => isDict(x) && text(x.refId)), (x) => x.refId);
+
+    const data = {
+      title: text(bps[0] && bps[0].name) || "Loaded BOMs",
+      sources: [],
+      zones: zonesRaw.map((z) => ({
+        id: z.refId, name: text(z.name) || afterColon(z.refId), type: text(z.type),
+        members: (aggregates[z.refId] || []).filter((m) => !zoneIds.has(m)).concat(actorsRaw.filter((a) => a.zone === z.refId).map((a) => a.refId)),
+        children: (aggregates[z.refId] || []).filter((m) => zoneIds.has(m)),
+      })),
+      boundaries: boundsRaw.map((b) => ({ id: b.refId, name: text(b.name) || afterColon(b.refId), zones: asList(b.zones) })),
+      components: components.map((c) => ({ id: c.refId, name: text(c.name) || afterColon(c.refId), type: text(c.type), description: text(c.description), zone: zoneOf[c.refId] || "" })),
+      actors: actorsRaw.map((a) => {
+        const party = isDict(a.party) ? a.party : {};
+        const role = isDict(asList(party.roles)[0]) ? asList(party.roles)[0] : {};
+        const persona = isDict(party.persona) ? party.persona : {};
+        return { id: a.refId, name: nice(a.refId), zone: text(a.zone), description: text(role.description) || text(persona.description) };
+      }),
+      flows: flowsRaw.map((f) => ({
+        id: f.refId, name: text(f.name) || afterColon(f.refId), source: text(f.source), destination: text(f.destination),
+        seq: f.sequence === undefined ? null : f.sequence, sync: f.synchronous === undefined ? null : f.synchronous,
+        description: text(f.description), usecases: flowUseCases[f.refId] || [],
+      })),
+      usecases: useCases.map((u) => ({
+        id: u.refId, name: text(u.name) || afterColon(u.refId), description: text(u.description),
+        steps: asList(u.mainFlow), exceptions: asList(u.exceptions), success: asList(u.successCriteria), pre: asList(u.preconditions),
+      })),
+      realizes,
+    };
+
+    // ---- threat models. Two TM-BOMs can use one ID for different things (for example a control
+    // both of them define in their own way). Keep both, and add the use case to the ID in each.
+    // An ID clashes when its content differs between TM-BOMs. An item that points at a clashing ID
+    // then differs too once the IDs are renamed (a threat with the same words that names a different
+    // control is not the same threat), so repeat until no new ID clashes.
+    const suffixOf = (f) => "@" + afterColon(useCaseId(f));
+    const renamed = (ids) => tmFiles.map((f) => {
+      const map = new Map([...ids].map((id) => [id, id + suffixOf(f)]));
+      return map.size ? rename(f.doc, map) : f.doc;
+    });
+    const clashIds = new Set();
+    for (let round = 0; round < 10; round++) {
+      const seen = new Map();
+      for (const d of renamed(clashIds)) for (const o of ownObjects(d)) {
+        if (!seen.has(o.refId)) seen.set(o.refId, new Set());
+        seen.get(o.refId).add(stable(o));
+      }
+      const more = [...seen].filter(([, v]) => v.size > 1).map(([k]) => k);
+      if (!more.length) break;
+      more.forEach((id) => clashIds.add(id));
+    }
+    const clash = [...clashIds];
+    if (clash.length) notes.push("The same ID is used for different content in more than one threat-model BOM: " + clash.join(", ") + ". They are shown as separate items, with the use case added to the ID.");
+    const renamedDocs = renamed(clashIds);
+    const tm = tmFiles.map((f, i) => ({ doc: renamedDocs[i], uc: useCaseId(f), name: f.name }));
+
+    const weak = new Map(), reqs = new Map(), stds = new Map(), parties = new Map(), patterns = new Map();
+    const out = { threats: [], controls: [], risks: [], scenarios: [], damage: [], annotations: [] };
+    for (const t of tm) {
+      const d = t.doc, defs = sec(d, "definitions"), th = sec(d, "threats"), rk = sec(d, "risks");
+      for (const w of asList(defs.weaknesses)) {
+        if (!isDict(w) || !text(w.refId)) continue;
+        const idf = asList(w.identifiers).find((i) => isDict(i) && i.scheme === "cwe");
+        weak.set(w.refId, { id: w.refId, name: text(w.name), cwe: idf ? text(idf.value) : "" });
+      }
+      for (const s of asList(defs.standards)) {
+        if (!isDict(s) || !text(s.refId)) continue;
+        stds.set(s.refId, text(s.name) || afterColon(s.refId));
+        for (const r of asList(s.requirements)) {
+          if (isDict(r) && text(r.refId)) reqs.set(r.refId, { id: r.refId, identifier: text(r.identifier), title: text(r.title), standard: s.refId });
+        }
+      }
+      for (const p of asList(defs.parties)) if (isDict(p) && text(p.refId)) parties.set(p.refId, plain(p.refId));
+      for (const ap of asList(th.attackPatterns)) if (isDict(ap) && text(ap.refId)) patterns.set(ap.refId, { id: ap.refId, name: text(ap.name), capec: ap.capecId === undefined ? null : ap.capecId });
+
+      for (const x of asList(th.threats)) {
+        if (!isDict(x) || !text(x.refId)) continue;
+        const prop = (n) => asList(x.properties).filter((p) => isDict(p) && p.name === n).map((p) => p.value);
+        out.threats.push({
+          id: x.refId, uc: t.uc, name: text(x.name), description: text(x.description), origin: text(x.origin), source: text(x.source),
+          categories: asList(x.categories).filter((c) => isDict(c) && text(c.taxonomy) && text(c.category)),
+          weaknesses: asList(x.weaknesses).filter(isDict).map((w) => w.ref).filter((r) => typeof r === "string"),
+          patterns: asList(x.attackPatterns), affects: asList(x.affects), mitigations: asList(x.mitigations),
+          technique: prop("lfai:technique"), nistSource: prop("lfai:nist-800-30:threat-source"), nistEvent: prop("lfai:nist-800-30:threat-event"),
+        });
+      }
+      for (const c of asList(d.controls)) {
+        if (!isDict(c) || !text(c.refId)) continue;
+        const tier = asList(c.properties).find((p) => isDict(p) && p.name === "lfai:control-tier");
+        out.controls.push({
+          id: c.refId, uc: t.uc, name: text(c.name), description: text(c.description), category: text(c.category), status: text(c.status),
+          appliesTo: asList(c.appliesTo), satisfies: asList(c.satisfies), tier: tier ? tier.value : "",
+        });
+      }
+      for (const r of asList(rk.risks)) {
+        if (!isDict(r) || !text(r.refId)) continue;
+        const ir = isDict(r.inherentRisk) ? r.inherentRisk : {};
+        const imp = asList(ir.impacts).map(level);
+        let top = "", best = -2;
+        for (const l of imp) { const i = IMPACT_ORDER.indexOf(l); if (i > best) { best = i; top = l; } }
+        const resp = isDict(asList(r.responses)[0]) ? asList(r.responses)[0] : {};
+        out.risks.push({
+          id: r.refId, uc: t.uc, name: text(r.name), statement: text(r.statement), affects: asList(r.affects), relatedThreats: asList(r.relatedThreats),
+          damage: asList(r.relatedDamageScenarios), likelihood: level(ir.likelihood), impact: top, residual: "residualRisk" in r,
+          rationale: text(ir.rationale), status: text(r.status), strategy: text(resp.strategy), responseControls: asList(resp.controls),
+        });
+      }
+      for (const s of asList(th.threatScenarios)) {
+        if (!isDict(s) || !text(s.refId)) continue;
+        const av = isDict(s.attackVector) ? s.attackVector : {};
+        const lk = isDict(s.likelihood) ? s.likelihood : {};
+        out.scenarios.push({
+          id: s.refId, uc: t.uc, name: text(s.name), description: text(s.description), threats: asList(s.threats), actor: text(s.actor),
+          motivation: asList(s.motivation), intent: text(s.intent), access: text(s.accessLevel), vector: text(av.type),
+          likelihood: level(lk), rationale: text(lk.rationale), affects: asList(s.affects), damage: asList(s.damageScenarios),
+        });
+      }
+      for (const x of asList(rk.damageScenarios)) {
+        if (!isDict(x) || !text(x.refId)) continue;
+        out.damage.push({
+          id: x.refId, uc: t.uc, name: text(x.name), affects: asList(x.affects),
+          impacts: asList(x.impacts).filter(isDict).map((i) => ({ level: level(i), categories: asList(i.categories), attrs: asList(i.riskAttributes), description: text(i.description) })),
+        });
+      }
+      for (const a of asList(d.annotations)) if (isDict(a)) out.annotations.push({ uc: t.uc, subjects: asList(a.subjects), text: text(a.text) });
+    }
+    for (const k of ["threats", "controls", "risks", "scenarios", "damage"]) data[k] = uniqueBy(out[k], (x) => x.id);
+    data.weaknesses = [...weak.values()];
+    data.requirements = [...reqs.values()];
+    data.standards = [...stds].map(([id, name]) => ({ id, name }));
+    data.parties = [...parties].map(([id, name]) => ({ id, name }));
+    data.patterns = [...patterns.values()];
+    data.annotations = out.annotations;
+
+    const stamp = (f) => text(sec(f.doc, "metadata").timestamp);
+    data.sources = sysFiles.slice(0, 1).map((f) => ({ file: f.name, role: "System BOM", time: stamp(f) }))
+      .concat(sysFiles.slice(1).map((f) => ({ file: f.name, role: "System BOM (not used)", time: stamp(f) })))
+      .concat(tmFiles.map((f) => ({ file: f.name, role: "Threat-model BOM", usecase: useCaseId(f), time: stamp(f) })));
+    return { data, notes };
+  }
+
+  return { build };
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = BomModel;
+
+</script>
+<script>
+// The views of BOM viewer v2. They draw from the data object that model.js builds
+// from the loaded BOMs, and they redraw when the data changes.
+//
+//   BomViews.start()           attach the page-wide listeners, once
+//   BomViews.setData(data)     show new data (resets the selection)
+//   BomViews.clear()           forget the data
+//
+// Every piece of text from a BOM goes through esc() before it is put in the page.
+// Links go only to the CWE and CAPEC websites, and only for numeric IDs.
+"use strict";
+
+const BomViews = (function () {
+  const $ = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const dict = () => Object.create(null);
+  const num = (v) => (/^\d{1,7}$/.test(String(v)) ? String(v) : null);
+
+  let D = null, ent, adj, riskThreats, entities;
+  let sel = null, hist = [], tab = "overview";
+  let ucFilter = "", exKind = "component", exQ = "", ucSel = null, hmTax = "STRIDE", hmCell = null;
+
+  const TABS = [["overview", "Overview"], ["arch", "Architecture"], ["explorer", "Explorer"], ["usecase", "Use cases"], ["heat", "Heatmap"], ["risks", "Risks"], ["std", "Standards"], ["exportV", "Export"]];
+  const KIND = { component: "Components", actor: "Actors", flow: "Flows", threat: "Threats", control: "Controls", risk: "Risks", scenario: "Threat scenarios", damage: "Damage scenarios", weakness: "Weaknesses", req: "Standard requirements", pattern: "Attack patterns", party: "Threat actors", zone: "Zones", boundary: "Trust boundaries", usecase: "Use cases" };
+  const ORDER = ["threat", "control", "req", "risk", "scenario", "damage", "weakness", "pattern", "component", "actor", "flow", "zone", "boundary", "usecase", "party"];
+
+  const canon = (id) => (D.realizes[id] || id);
+  const oid = (id) => String(id).split("@")[0];
+  const cat = (t, tax) => t.categories.filter((c) => c.taxonomy === tax).map((c) => c.category);
+  const nm = (id) => (ent[id] ? ent[id].label : String(id).split(":").pop());
+  const nb = (id, kind) => [...(adj[id] || [])].filter((x) => !kind || ent[x].kind === kind);
+  const nbs = (ids, kind) => [...new Set(ids.flatMap((i) => nb(i, kind)))];
+  const nT = (id) => nb(canon(id), "threat").length;
+  const ref = (id, short) => (ent[id] ? `<button class="ref k-${ent[id].kind}" data-id="${esc(id)}" title="${esc(ent[id].kind)}">${esc(short && nm(id).length > 46 ? nm(id).slice(0, 44) + "…" : nm(id))}</button>` : esc(id));
+  const refs = (ids, short) => (ids.length ? ids.map((i) => ref(i, short)).join("") : '<span class="muted small">none</span>');
+  const lvlChip = (l) => (l ? `<span class="lvl ${esc(l)}">${esc(l)}</span>` : "");
+
+  // ------------------------------------------------------------------ data
+  function setData(data) {
+    D = data; sel = null; hist = []; ucFilter = ""; ucSel = null; hmCell = null; exQ = "";
+    ent = dict(); adj = dict();
+    const add = (l, k, f) => l.forEach((o) => { if (!ent[o.id]) ent[o.id] = Object.assign({}, o, { kind: k, label: f ? f(o) : (o.name || String(o.id).split(":").pop()) }); });
+    add(D.components, "component"); add(D.actors, "actor"); add(D.flows, "flow"); add(D.threats, "threat"); add(D.controls, "control"); add(D.risks, "risk");
+    add(D.scenarios, "scenario"); add(D.damage, "damage"); add(D.weaknesses, "weakness", (o) => ((o.cwe || "") + " " + o.name).trim());
+    add(D.requirements, "req", (o) => (o.identifier + " " + o.title).trim()); add(D.usecases, "usecase"); add(D.zones, "zone"); add(D.boundaries, "boundary");
+    add(D.patterns, "pattern", (o) => "CAPEC-" + o.capec + " " + o.name); add(D.parties, "party");
+    const link = (a, b) => { if (!ent[a] || !ent[b] || a === b) return; (adj[a] = adj[a] || new Set()).add(b); (adj[b] = adj[b] || new Set()).add(a); };
+    D.threats.forEach((t) => { t.affects.forEach((x) => link(t.id, canon(x))); t.mitigations.forEach((x) => link(t.id, x)); t.weaknesses.forEach((x) => link(t.id, x)); t.patterns.forEach((x) => link(t.id, x)); });
+    D.controls.forEach((c) => { c.appliesTo.forEach((x) => link(c.id, canon(x))); c.satisfies.forEach((x) => link(c.id, x)); });
+    D.risks.forEach((r) => { r.affects.forEach((x) => link(r.id, canon(x))); r.relatedThreats.forEach((x) => link(r.id, x)); r.damage.forEach((x) => link(r.id, x)); r.responseControls.forEach((x) => link(r.id, x)); });
+    D.scenarios.forEach((s) => { s.threats.forEach((x) => link(s.id, x)); s.affects.forEach((x) => link(s.id, canon(x))); s.damage.forEach((x) => link(s.id, x)); link(s.id, s.actor); });
+    D.damage.forEach((x) => x.affects.forEach((a) => link(x.id, canon(a))));
+    D.flows.forEach((f) => { link(f.id, canon(f.source)); link(f.id, canon(f.destination)); f.usecases.forEach((u) => link(f.id, u)); });
+    D.components.forEach((c) => link(c.id, c.zone)); D.actors.forEach((a) => link(canon(a.id), a.zone));
+    D.zones.forEach((z) => z.children.forEach((c) => link(z.id, c)));
+    D.boundaries.forEach((b) => b.zones.forEach((z) => link(b.id, z)));
+    riskThreats = new Set(D.risks.flatMap((r) => r.relatedThreats));
+    entities = D.components.map((c) => c.id).concat(D.actors.filter((a) => !D.realizes[a.id]).map((a) => a.id));
+    const tabs = $("#tabs");
+    tabs.hidden = false;
+    if (!TABS.some((t) => t[0] === tab)) tab = "overview";
+    tabs.innerHTML = TABS.map((t) => `<button data-tab="${t[0]}" aria-pressed="${t[0] === tab}">${t[1]}</button>`).join("");
+    drawDetail();
+    show(tab);
+  }
+  function clear() { D = null; $("#tabs").hidden = true; $("#detail").hidden = true; $("#main").innerHTML = ""; }
+
+  // ------------------------------------------------------------------ details panel
+  function open(id) { if (!ent[id]) return; if (sel && sel !== id) hist.push(sel); sel = id; drawDetail(); refresh(); }
+  function refresh() {
+    document.querySelectorAll(".item[data-id]").forEach((n) => n.setAttribute("aria-current", n.dataset.id === sel));
+    document.querySelectorAll("svg [data-id]").forEach((n) => n.classList.toggle("sel", n.dataset.id === sel));
+  }
+  function drawDetail() {
+    const a = $("#detail");
+    if (!sel) { a.hidden = true; return; }
+    a.hidden = false;
+    const e = ent[sel], c = canon(sel);
+    let h = `<div class="row2 noprint"><button class="btn" id="dback" ${hist.length ? "" : "disabled"}>Back</button><button class="btn" id="dclose">Close</button></div>
+ <span class="chip i">${esc(e.kind)}</span>${e.type ? `<span class="chip">${esc(e.type)}</span>` : ""}<h2>${esc(e.label)}</h2><div class="muted small">${esc(sel)}</div>`;
+    if (e.description) h += `<p>${esc(e.description)}</p>`;
+    if (e.statement) h += `<p>${esc(e.statement)}</p>`;
+    const meta = [];
+    if (e.kind === "threat") {
+      e.categories.forEach((x) => meta.push(`<span class="chip">${esc(x.taxonomy)}: ${esc(x.category)}</span>`));
+      meta.push(`<span class="chip">origin: ${esc(e.origin)}</span>`, `<span class="chip">${esc(e.source)}</span>`);
+      e.technique.forEach((t) => meta.push(`<span class="chip w">${esc(t)}</span>`));
+      e.nistEvent.forEach((t) => meta.push(`<span class="chip">${esc(t)}</span>`));
+      if (!riskThreats.has(sel)) meta.push('<span class="chip w">not named by a risk</span>');
+    }
+    if (e.kind === "control") meta.push(`<span class="chip c">${esc(e.category)}</span><span class="chip">${esc(e.status)}</span>${e.tier ? `<span class="chip">tier ${esc(e.tier)}</span>` : ""}`);
+    if (e.kind === "risk") {
+      meta.push(`likelihood ${lvlChip(e.likelihood)} impact ${lvlChip(e.impact)} <span class="chip">${esc(e.status)}</span> <span class="chip">response: ${esc(e.strategy)}</span>`);
+      if (e.rationale) h += `<p class="small muted">${esc(e.rationale)}</p>`;
+    }
+    if (e.kind === "scenario") {
+      meta.push(`<span class="chip">${esc(nm(e.actor))}</span><span class="chip">intent: ${esc(e.intent)}</span><span class="chip">access: ${esc(e.access)}</span><span class="chip">vector: ${esc(e.vector)}</span>${(e.motivation || []).map((m) => `<span class="chip">${esc(m)}</span>`).join("")} likelihood ${lvlChip(e.likelihood)}`);
+      if (e.rationale) h += `<p class="small muted">${esc(e.rationale)}</p>`;
+    }
+    if (e.kind === "damage") e.impacts.forEach((i) => { meta.push(`${lvlChip(i.level)} ${i.categories.map((x) => `<span class="chip">${esc(x)}</span>`).join("")}`); if (i.description) h += `<p class="small">${esc(i.description)}</p>`; });
+    if (e.kind === "flow") {
+      meta.push(`${e.seq !== null ? `<span class="chip">step ${esc(e.seq)}</span>` : ""}${e.sync === true ? '<span class="chip">synchronous</span>' : e.sync === false ? '<span class="chip">asynchronous</span>' : ""}`);
+      h += `<p class="small">${ref(canon(e.source))} → ${ref(canon(e.destination))}</p>`;
+    }
+    if (e.kind === "weakness" && num(String(e.cwe).replace("CWE-", ""))) meta.push(`<a href="https://cwe.mitre.org/data/definitions/${num(String(e.cwe).replace("CWE-", ""))}.html" target="_blank" rel="noopener">${esc(e.cwe)}</a>`);
+    if (e.kind === "pattern" && num(e.capec)) meta.push(`<a href="https://capec.mitre.org/data/definitions/${num(e.capec)}.html" target="_blank" rel="noopener">CAPEC-${num(e.capec)}</a>`);
+    if (meta.length) h += `<div>${meta.join(" ")}</div>`;
+    const sec = {};
+    ORDER.forEach((k) => { const direct = nb(c, k).filter((x) => x !== sel); if (direct.length) sec[k] = [direct, ""]; });
+    if (["component", "actor", "flow"].includes(e.kind)) {
+      const th = nb(c, "threat");
+      const viaCtl = nbs(th, "control").filter((x) => !nb(c, "control").includes(x));
+      if (viaCtl.length) sec.control_via = [viaCtl, "Controls reached through its threats"];
+      const rq = nbs(nb(c, "control").concat(nbs(th, "control")), "req"); if (rq.length) sec.req = [rq, "Requirements satisfied by those controls"];
+      const rk = nbs(th, "risk").filter((x) => !nb(c, "risk").includes(x)); if (rk.length) sec.risk_via = [rk, "Risks reached through its threats"];
+      const wk = nbs(th, "weakness"); if (wk.length) sec.weakness = [wk, "Weaknesses behind its threats"];
+    }
+    if (e.kind === "threat") { const rq = nbs(nb(c, "control"), "req"); if (rq.length) sec.req = [rq, "Requirements satisfied by its controls"]; }
+    if (e.kind === "control") { const th = nb(c, "threat"); const cm = nbs(th, "component").filter((x) => !nb(c, "component").includes(x)); if (cm.length) sec.component_via = [cm, "Other components its threats affect"]; }
+    if (e.kind === "req") { const th = nbs(nb(c, "control"), "threat"); if (th.length) sec.threat_via = [th, "Threats mitigated by controls that satisfy it"]; }
+    if (e.kind === "zone") { const m = D.zones.find((z) => z.id === sel); if (m) { const mem = [...new Set(m.members.map(canon))].filter((x) => ent[x]); if (mem.length) sec.member = [mem, "Members"]; } }
+    const titles = { control_via: "Controls (indirect)", risk_via: "Risks (indirect)", component_via: "Components (indirect)", threat_via: "Threats (indirect)", member: "Members" };
+    ORDER.concat(["control_via", "risk_via", "component_via", "threat_via", "member"]).forEach((k) => {
+      if (!sec[k]) return;
+      h += `<h3>${esc(titles[k] || KIND[k])} (${sec[k][0].length})</h3>${sec[k][1] ? `<div class="small muted">${esc(sec[k][1])}</div>` : ""}<div>${refs(sec[k][0], true)}</div>`;
+    });
+    const an = D.annotations.filter((x) => x.subjects.includes(sel));
+    if (an.length) h += `<h3>Review notes (${an.length})</h3>` + an.map((x) => `<div class="card small">${esc(x.text)}</div>`).join("");
+    a.innerHTML = h; a.scrollTop = 0;
+    $("#dclose").onclick = () => { sel = null; hist = []; drawDetail(); refresh(); };
+    $("#dback").onclick = () => { if (hist.length) { sel = hist.pop(); drawDetail(); refresh(); } };
+  }
+
+  // ------------------------------------------------------------------ tabs
+  function show(t) {
+    tab = t;
+    document.querySelectorAll("#tabs button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.tab === t));
+    ({ overview, arch, explorer, usecase, heat, risks, std, exportV })[t]();
+    refresh(); $("#main").scrollTop = 0;
+  }
+  const empty = (what) => `<div class="note">${esc(what)}</div>`;
+
+  // ------------------------------------------------------------------ overview
+  function count(tax) { const m = {}; D.threats.forEach((t) => cat(t, tax).forEach((c) => (m[c] = (m[c] || 0) + 1))); return Object.entries(m).sort((a, b) => b[1] - a[1]); }
+  function bars(rows) {
+    if (!rows.length) return '<div class="muted small">No threats loaded.</div>';
+    const mx = Math.max(1, ...rows.map((r) => r[1]));
+    return rows.map(([k, v]) => `<div class="row"><span>${esc(k)}</span><div><div class="b2" style="width:${v / mx * 100}%"></div></div><b>${v}</b></div>`).join("");
+  }
+  function shade(n) { return n >= 6 ? "#f4b4ac" : n >= 4 ? "#f9d3ce" : n >= 2 ? "#fdebe8" : n >= 1 ? "#fff5f3" : "#fff"; }
+
+  /** Zones as groups of columns, for the strip and the diagram. A zone that holds other zones is a group. */
+  function layout(includeEmpty) {
+    const childOf = dict(); D.zones.forEach((z) => z.children.forEach((c) => { childOf[c] = z.id; }));
+    const zm = dict(); D.zones.forEach((z) => { zm[z.id] = z; });
+    const topOf = (id) => { let g = 0; while (childOf[id] && g++ < 20) id = childOf[id]; return id; };
+    const tops = D.zones.filter((z) => !childOf[z.id]).map((z) => z.id);
+    const nbrs = dict();
+    D.boundaries.forEach((b) => { const t = [...new Set(b.zones.map(topOf))]; if (t.length === 2) { (nbrs[t[0]] = nbrs[t[0]] || []).push(t[1]); (nbrs[t[1]] = nbrs[t[1]] || []).push(t[0]); } });
+    const left = tops.slice(), order = [];
+    while (left.length) {
+      const last = order[order.length - 1];
+      let pick = last && nbrs[last] ? left.find((x) => nbrs[last].includes(x)) : undefined;
+      if (!pick) pick = left[0];
+      left.splice(left.indexOf(pick), 1); order.push(pick);
+    }
+    const placed = new Set();
+    const itemsOf = (z) => [...new Set(z.members.map(canon))].filter((i) => ent[i] && !placed.has(i)).map((i) => { placed.add(i); return i; });
+    const groups = order.map((tid) => {
+      const z = zm[tid], cols = [];
+      const walk = (zz, depth) => {
+        const own = itemsOf(zz);
+        if (own.length || (includeEmpty && !zz.children.length)) cols.push({ id: zz.id, name: zz.name, items: own });
+        zz.children.forEach((cid) => { if (zm[cid]) walk(zm[cid], depth + 1); });
+      };
+      walk(z, 0);
+      return { id: tid, name: z.name, cols, nested: z.children.length > 0 };
+    }).filter((g) => g.cols.length || includeEmpty);
+    const rest = entities.filter((i) => !placed.has(i));
+    if (rest.length) groups.push({ id: "", name: "Not in a zone", cols: [{ id: "", name: "Not in a zone", items: rest }], nested: false });
+    const groupOf = dict(); groups.forEach((g, i) => { groupOf[g.id] = i; });
+    const links = [];
+    D.boundaries.forEach((b) => {
+      const t = [...new Set(b.zones.map(topOf))].map((x) => groupOf[x]).filter((x) => x !== undefined);
+      if (t.length === 2) links.push({ id: b.id, a: Math.min(t[0], t[1]), b: Math.max(t[0], t[1]) });
+    });
+    return { groups, links };
+  }
+
+  function strip() {
+    if (!D.zones.length && !entities.length) return "";
+    const L = layout(true);
+    const box = (id) => { const n = nT(id); return `<button class="sbox" data-id="${esc(id)}" style="background:${shade(n)}" title="${esc(ent[id].type || ent[id].kind)}"><span>${esc(nm(id))}</span><span class="n">${n}</span></button>`; };
+    const col = (c) => `<div class="szone"><div class="zn">${esc(c.name)}</div>${c.items.map(box).join("") || '<span class="small muted">no items assigned</span>'}</div>`;
+    const parts = L.groups.map((g) => (g.nested ? `<div class="sgrp"><div class="cap">${esc(g.name)}</div>${g.cols.map(col).join("")}</div>` : g.cols.map(col).join("")));
+    const bl = D.boundaries.length ? `<div class="bnds"><span>Trust boundaries (threats affecting each):</span>${D.boundaries.map((b) => `<button data-id="${esc(b.id)}" title="${esc(b.name)}">${esc(b.name)} <b>${nb(b.id, "threat").length}</b></button>`).join("")}</div>` : "";
+    return `<div class="panel"><h2>Architecture at a glance</h2><div class="small muted" style="margin-bottom:8px">Each box is a component or actor from the system BOM, grouped by zone. The number is how many threats affect it. Select a box or a boundary to see how it connects.</div>
+ <div class="strip">${parts.join("")}</div>${bl}
+ <div class="leg"><span>Threats:</span><i style="background:#fff"></i>0 <i style="background:#fff5f3"></i>1 <i style="background:#fdebe8"></i>2-3 <i style="background:#f9d3ce"></i>4-5 <i style="background:#f4b4ac"></i>6+</div></div>`;
+  }
+
+  function checks() {
+    const L = []; const add = (title, ids, of, note) => L.push({ title, ids, of, note });
+    const un = new Set(); const chk = (l) => (l || []).forEach((x) => { if (typeof x === "string" && !ent[canon(x)]) un.add(x); });
+    D.threats.forEach((t) => { chk(t.affects); chk(t.mitigations); chk(t.weaknesses); chk(t.patterns); });
+    D.controls.forEach((c) => { chk(c.appliesTo); chk(c.satisfies); });
+    D.risks.forEach((r) => { chk(r.affects); chk(r.relatedThreats); chk(r.damage); chk(r.responseControls); });
+    D.scenarios.forEach((x) => { chk(x.threats); chk(x.affects); chk(x.damage); });
+    D.flows.forEach((f) => chk([f.source, f.destination]));
+    add("References to items that are not in the loaded BOMs", [...un], null, "Each one is a link that could not be followed.");
+    const g = dict(); D.controls.forEach((c) => { (g[oid(c.id)] = g[oid(c.id)] || []).push(c.id); });
+    add("Control IDs used in more than one threat-model BOM with different content", Object.values(g).filter((v) => v.length > 1).flat(), null, "Shown as separate controls, so the totals do not collapse them.");
+    add("Threats not named by any risk", D.threats.filter((t) => !riskThreats.has(t.id)).map((t) => t.id), D.threats.length, "These have no risk rating in the BOMs.");
+    add("Threats with no control", D.threats.filter((t) => !t.mitigations.length).map((t) => t.id), D.threats.length);
+    add("Controls that mitigate no threat", D.controls.filter((c) => !D.threats.some((t) => t.mitigations.includes(c.id))).map((c) => c.id), D.controls.length);
+    add("Controls not marked implemented", D.controls.filter((c) => c.status !== "implemented").map((c) => c.id), D.controls.length, 'Status in the BOMs is "recommended" or empty, so no control shows as in place.');
+    add("Standard requirements with no control", D.requirements.filter((r) => !nb(r.id, "control").length).map((r) => r.id), D.requirements.length);
+    add("Components and actors with no threat", entities.filter((i) => !nT(i)), entities.length);
+    add("Flows with no threat", D.flows.filter((f) => !nT(f.id)).map((f) => f.id), D.flows.length);
+    add("Trust boundaries with no threat", D.boundaries.filter((x) => !nb(x.id, "threat").length).map((x) => x.id), D.boundaries.length);
+    add("Zones with no items assigned", D.zones.filter((z) => !z.members.length && !z.children.length).map((z) => z.id), D.zones.length);
+    add("Risks with no residual rating", D.risks.filter((r) => !r.residual).map((r) => r.id), D.risks.length, "Only the inherent rating is given, so the effect of controls cannot be shown.");
+    return L;
+  }
+  function checksPanel() {
+    const L = checks(), open = L.filter((x) => x.ids.length).length;
+    return `<div class="panel"><h2>Data checks</h2><div class="small muted" style="margin-bottom:8px">Run on the loaded BOMs. They show where the data is incomplete or inconsistent, which is about the BOMs and not a verdict on the system. ${open} of ${L.length} checks have findings.</div>
+ <table><tr><th></th><th>Check</th><th>Found</th><th></th></tr>${L.map((x) => `<tr><td><span class="chip ${x.ids.length ? "w" : "c"}">${x.ids.length ? "Look" : "Clear"}</span></td><td>${esc(x.title)}${x.note && x.ids.length ? `<div class="small muted">${esc(x.note)}</div>` : ""}</td><td class="n">${x.ids.length}${x.of ? " of " + x.of : ""}</td><td>${x.ids.length ? `<details class="ids"><summary>Show</summary>${refs(x.ids, true)}</details>` : ""}</td></tr>`).join("")}</table></div>`;
+  }
+
+  function overview() {
+    const tn = D.threats.length;
+    const stat = {}; D.controls.forEach((c) => { stat[c.status || "no status"] = (stat[c.status || "no status"] || 0) + 1; });
+    const k = (n, l, sub, src) => `<div class="kpi"><b>${n}</b>${l}${sub ? `<div class="small muted">${sub}</div>` : ""}${src ? `<div class="src">${src}</div>` : ""}</div>`;
+    const perUC = (l) => { const m = dict(); l.forEach((x) => { m[x.uc] = (m[x.uc] || 0) + 1; }); return Object.values(m).join(" + ") || "none"; };
+    const uniqCtl = new Set(D.controls.map((c) => oid(c.id))).size;
+    $("#main").innerHTML = `<div class="note">Overview: everything loaded, and how the data sets connect. Select a box to open the matching view. Every number is counted from the loaded BOMs.</div>
+ <div class="panel"><h2>Loaded</h2>${D.sources.map((s) => `<div class="small"><span class="chip i">${esc(s.role)}</span> ${esc(s.file)} <span class="muted">${esc(s.time)}</span></div>`).join("")}</div>
+ <div class="kpis">${k(entities.length, "components and actors", D.flows.length + " flows, " + D.zones.length + " zones", "Source: system BOM")}${k(tn, "threats", D.scenarios.length + " threat scenarios", "Source: threat-model BOMs (" + perUC(D.threats) + ")")}${k(D.controls.length, "controls" + (uniqCtl !== D.controls.length ? " (" + uniqCtl + " unique IDs)" : ""), Object.entries(stat).map(([a, b]) => b + " " + a).join(", "), "Source: threat-model BOMs (" + perUC(D.controls) + ")")}${k(D.risks.length, "risks", D.damage.length + " damage scenarios", "Source: threat-model BOMs (" + perUC(D.risks) + ")")}${k(D.requirements.length, "standard requirements", D.standards.length + " standards", "Source: threat-model BOMs, unique requirements")}</div>
+ <div class="panel"><h2>How the data connects</h2><div class="small muted" style="margin-bottom:8px">Follow a threat from the architecture to the requirement it maps to, or to the risk it feeds.</div>
+ <div class="chain"><button data-tab="arch"><b>${entities.length}</b>components and actors<br><span class="small muted">${D.flows.length} flows, ${D.zones.length} zones</span></button><span class="arrow">is attacked by →</span>
+ <button data-tab="explorer"><b>${tn}</b>threats<br><span class="small muted">${D.weaknesses.length} weaknesses</span></button><span class="arrow">is mitigated by →</span>
+ <button data-tab="explorer"><b>${D.controls.length}</b>controls</button><span class="arrow">satisfies →</span>
+ <button data-tab="std"><b>${D.requirements.length}</b>requirements<br><span class="small muted">${esc(D.standards.map((s) => s.name).join(", ") || "no standards")}</span></button></div>
+ <div class="chain" style="margin-top:8px"><button data-tab="explorer"><b>${tn}</b>threats</button><span class="arrow">leads to →</span><button data-tab="risks"><b>${D.scenarios.length}</b>threat scenarios</button><span class="arrow">causes →</span><button data-tab="risks"><b>${D.damage.length}</b>damage scenarios</button><span class="arrow">rolls up to →</span><button data-tab="risks"><b>${D.risks.length}</b>risks</button></div></div>
+ ${strip()}
+ <div class="grid">
+ <div class="panel bars"><h2>Threats by STRIDE category</h2>${bars(count("STRIDE"))}<h2 style="margin-top:12px">Threats by MAESTRO layer</h2>${bars(count("MAESTRO"))}</div>
+ <div class="panel"><h2>Most-attacked items</h2><table><tr><th>Item</th><th>Threats</th><th>Controls</th></tr>${entities.map((i) => [i, nT(i)]).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([i, n]) => `<tr><td>${ref(i)}</td><td>${n}</td><td>${nbs(nb(canon(i), "threat"), "control").length}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">Nothing loaded.</td></tr>'}</table></div>
+ </div>${checksPanel()}`;
+  }
+
+  // ------------------------------------------------------------------ architecture
+  const shortType = (t) => (t === "machine-learning-model" ? "ML model" : String(t).length > 14 ? String(t).slice(0, 13) + "…" : t);
+  function ucNodes() { const s = new Set(); D.flows.filter((f) => f.usecases.includes(ucFilter)).forEach((f) => { s.add(canon(f.source)); s.add(canon(f.destination)); }); return s; }
+  function arch() {
+    const L = layout(false);
+    const cols = []; // {x, name, items, gi}
+    const cw = 196, nw = 172, nh = 52, gapIn = 70, gapGrp = 90, x0 = 20, headH = 84, step = 66;
+    let x = x0; const gx = [];
+    L.groups.forEach((g, gi) => {
+      const start = x;
+      g.cols.forEach((c, ci) => { cols.push({ x, name: c.name, items: c.items, gi }); x += cw + (ci < g.cols.length - 1 ? gapIn : 0); });
+      gx.push({ x0: start - 8, x1: x + 8, g }); x += gapGrp;
+    });
+    const W = Math.max(600, x), maxItems = Math.max(1, ...cols.map((c) => c.items.length)), H = headH + maxItems * step + 36;
+    const pos = dict(), colOf = dict();
+    cols.forEach((c, ci) => c.items.forEach((id, i) => { colOf[id] = ci; pos[id] = { x: c.x + (cw - nw) / 2, y: headH + i * step }; }));
+    let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7c8693"/></marker></defs>`;
+    gx.forEach((o) => { if (o.g.nested) svg += `<rect class="grpbox" x="${o.x0}" y="8" width="${o.x1 - o.x0}" height="${H - 16}" rx="12"/><text x="${o.x0 + 10}" y="26" style="font-weight:600;fill:#3c5a85">${esc(o.g.name)}</text>`; });
+    cols.forEach((c) => { svg += `<rect class="zone" x="${c.x}" y="40" width="${cw}" height="${H - 48}" rx="10"/><text x="${c.x + 10}" y="60" style="font-weight:600">${esc(c.name.length > 26 ? c.name.slice(0, 24) + "…" : c.name)}</text>`; });
+    // trust boundaries: a red line in the gap between two neighbouring groups, one chip per boundary
+    const byGap = dict();
+    L.links.forEach((l) => { if (l.b === l.a + 1) (byGap[l.a] = byGap[l.a] || []).push(l); });
+    Object.keys(byGap).forEach((a) => {
+      const bx = (gx[a].x1 + gx[+a + 1].x0) / 2;
+      svg += `<line class="bnd" x1="${bx}" y1="10" x2="${bx}" y2="${H - 10}"/>`;
+      byGap[a].forEach((l, i) => {
+        const n = nb(l.id, "threat").length, cy = H - 40 - i * 30;
+        svg += `<g class="node" data-id="${esc(l.id)}" tabindex="0" role="button" aria-label="${esc(nm(l.id))}, ${n} threats"><circle cx="${bx}" cy="${cy}" r="12" fill="#b3261e" stroke="#fff" stroke-width="2"/><text x="${bx}" y="${cy + 4}" text-anchor="middle" style="fill:#fff;font-weight:600">${n}</text><title>${esc(nm(l.id))}: ${n} threats</title></g>`;
+      });
+    });
+    const used = dict(); let skipped = 0;
+    D.flows.forEach((f) => {
+      const s = canon(f.source), d = canon(f.destination);
+      if (!pos[s] || !pos[d] || s === d) { skipped++; return; }
+      const dim = ucFilter && !f.usecases.includes(ucFilter), n = nT(f.id), key = s + ">" + d; used[key] = (used[key] || 0) + 1;
+      const cs = colOf[s], cd = colOf[d], cy = (id) => pos[id].y + nh / 2;
+      let x1, y1, x2, y2, c1x, c1y, c2x, c2y;
+      if (cs === cd) { x1 = pos[s].x + nw; y1 = cy(s); x2 = pos[d].x + nw; y2 = cy(d); const o = 34 + 10 * (used[key] - 1); c1x = x1 + o; c1y = y1; c2x = x2 + o; c2y = y2; }
+      else if (cs < cd) { x1 = pos[s].x + nw; y1 = cy(s); x2 = pos[d].x; y2 = cy(d); const bow = cd - cs > 1 ? -50 * (cd - cs - 1) : 0; c1x = x1 + 60; c1y = y1 + bow; c2x = x2 - 60; c2y = y2 + bow; }
+      else { x1 = pos[s].x; y1 = cy(s); x2 = pos[d].x + nw; y2 = cy(d); const bow = cs - cd > 1 ? -50 * (cs - cd - 1) : 0; c1x = x1 - 60; c1y = y1 + bow; c2x = x2 + 60; c2y = y2 + bow; }
+      const dd = `M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}`, t = 0.5;
+      const lx = (1 - t) ** 3 * x1 + 3 * (1 - t) ** 2 * t * c1x + 3 * (1 - t) * t * t * c2x + t ** 3 * x2, ly = (1 - t) ** 3 * y1 + 3 * (1 - t) ** 2 * t * c1y + 3 * (1 - t) * t * t * c2y + t ** 3 * y2;
+      const tf = /feedback/.test(f.id);
+      svg += `<g style="opacity:${dim ? 0.15 : 1}"><path class="edge ${tf ? "tf" : ""} ${sel === f.id ? "sel" : ""}" data-id="${esc(f.id)}" d="${dd}" marker-end="url(#ar)" style="cursor:pointer"/><path d="${dd}" fill="none" stroke="transparent" stroke-width="12" data-id="${esc(f.id)}" style="cursor:pointer"><title>${esc(f.name)}</title></path>
+ <g class="node" data-id="${esc(f.id)}" tabindex="0" role="button" aria-label="${esc(f.name)}, ${n} threats"><circle cx="${lx}" cy="${ly}" r="10" fill="${n ? "#c4372b" : "#9aa3af"}"/><text x="${lx}" y="${ly + 4}" text-anchor="middle" style="fill:#fff;font-weight:600">${n}</text></g></g>`;
+    });
+    Object.keys(pos).forEach((id) => {
+      const p = pos[id], n = nT(id), e = ent[id], dim = ucFilter && !ucNodes().has(id);
+      svg += `<g class="node ${sel === id ? "sel" : ""}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(e.label)}, ${n} threats" style="opacity:${dim ? 0.25 : 1}"><rect x="${p.x}" y="${p.y}" width="${nw}" height="${nh}" rx="8" style="fill:${shade(n)}"/><text x="${p.x + nw / 2}" y="${p.y + 22}" text-anchor="middle" style="font-weight:600">${esc(e.label.length > 24 ? e.label.slice(0, 22) + "…" : e.label)}</text><text x="${p.x + nw / 2}" y="${p.y + 40}" text-anchor="middle" style="fill:#5b6470">${esc(shortType(e.type || e.kind))} · ${n} threats</text></g>`;
+    });
+    svg += "</svg>";
+    if (!cols.length) { $("#main").innerHTML = empty("There is no architecture to draw. Load a system BOM that has zones, components or flows."); return; }
+    $("#main").innerHTML = `<div class="note">Architecture from the system BOM, drawn by zone, with trust boundaries in red. Every box and numbered flow shows how many threats (from the threat-model BOMs) affect it. Darker boxes have more threats, and dashed arrows are the training feedback flows. The layout is computed from the zones and boundaries in the BOM. Select any item to see its links in the panel on the right.${skipped ? ` ${skipped} flow(s) are not drawn because an end is not placed in a zone.` : ""}</div>
+ <div class="row2"><label>Highlight a use case <select id="uc"><option value="">All use cases</option>${D.usecases.map((u) => `<option value="${esc(u.id)}" ${ucFilter === u.id ? "selected" : ""}>${esc(u.name)}</option>`).join("")}</select></label></div><div id="svgwrap">${svg}</div>`;
+    $("#uc").onchange = (e) => { ucFilter = e.target.value; arch(); };
+  }
+
+  // ------------------------------------------------------------------ explorer
+  function explorer() {
+    const kinds = [["component", "Components & actors"], ["flow", "Flows"], ["threat", "Threats"], ["control", "Controls"], ["risk", "Risks"], ["req", "Requirements"]];
+    const src = { flow: "flows", threat: "threats", control: "controls", risk: "risks", req: "requirements" };
+    const list = exKind === "component" ? entities : D[src[exKind]].map((o) => o.id);
+    const q = exQ.toLowerCase(); const rows = list.filter((i) => !q || (nm(i) + " " + i).toLowerCase().includes(q));
+    const cnt = (i) => (exKind === "component" || exKind === "flow" ? nT(i) : (adj[i] || new Set()).size);
+    $("#main").innerHTML = `<div class="note">Explorer: pick any item, then follow the links in the panel on the right, from an architecture item to its threats, controls and requirements, or from a requirement back to the components it protects. The number is the threat count for architecture items and the number of links for the rest.</div>
+ <div class="row2">${kinds.map(([k, l]) => `<button class="btn ${exKind === k ? "on" : ""}" data-exk="${k}">${l}</button>`).join("")}<input type="search" id="exq" placeholder="Search" aria-label="Search" value="${esc(exQ)}"></div>
+ <div class="panel list" style="max-height:none">${rows.map((i) => `<button class="item" data-id="${esc(i)}" aria-current="${i === sel}"><span>${esc(nm(i))}</span><span class="badge ${cnt(i) >= 5 && exKind === "component" ? "hot" : ""}">${cnt(i)}</span></button>`).join("") || '<span class="muted">No matches</span>'}</div>`;
+    $("#exq").oninput = (e) => { exQ = e.target.value; const p = e.target.selectionStart; explorer(); const n = $("#exq"); n.focus(); n.setSelectionRange(p, p); };
+  }
+
+  // ------------------------------------------------------------------ use cases
+  function usecase() {
+    if (!D.usecases.length) { $("#main").innerHTML = empty("No use cases are loaded. Use cases come from the system BOM."); return; }
+    if (!D.usecases.some((u) => u.id === ucSel)) ucSel = D.usecases[0].id;
+    const u = D.usecases.find((x) => x.id === ucSel);
+    const fl = D.flows.filter((f) => f.usecases.includes(ucSel)).sort((a, b) => (a.seq === null) - (b.seq === null) || a.seq - b.seq);
+    const uth = D.threats.filter((t) => t.uc === ucSel).map((t) => t.id);
+    $("#main").innerHTML = `<div class="note">Use case walkthrough: each step of the main flow from the system BOM, with the threat count of the actor or component doing it. It connects the story of the system to the threat model.</div>
+ <div class="row2">${D.usecases.map((x) => `<button class="btn ${x.id === ucSel ? "on" : ""}" data-uc="${esc(x.id)}">${esc(x.name)}</button>`).join("")}</div>
+ <div class="grid"><div class="panel"><h2>${esc(u.name)}</h2><p class="small">${esc(u.description)}</p>
+ <h3>Main flow</h3><ol class="steps">${u.steps.map((s) => { const e = canon(s && s.actor || ""), ok = e && ent[e], n = ok ? nT(e) : 0; return `<li><span class="n">${esc(s && s.number)}</span><div><div>${esc(s && s.description)}</div>${ok ? `<div>${ref(e)} <span class="chip ${n ? "t" : ""}">${n} threats</span></div>` : ""}</div></li>`; }).join("") || '<li class="muted">No steps in the BOM.</li>'}</ol>
+ ${u.exceptions.length ? `<h3>Exceptions</h3>${u.exceptions.map((x) => `<div class="card small"><b>${esc(x && x.name)}</b>: ${esc(x && x.condition)}<div class="muted">${esc(x && x.handling || "")}</div></div>`).join("")}` : ""}
+ ${u.success.length ? `<h3>Success criteria</h3><ul class="small">${u.success.map((x) => `<li>${esc(typeof x === "string" ? x : (x && (x.description || x.name)) || "")}</li>`).join("")}</ul>` : ""}</div>
+ <div><div class="panel"><h2>Data flows in this use case</h2><table><tr><th>#</th><th>Flow</th><th>Threats</th></tr>${fl.map((f) => `<tr><td>${esc(f.seq === null ? "" : f.seq)}</td><td>${ref(f.id, true)}</td><td>${nT(f.id)}</td></tr>`).join("") || '<tr><td colspan="3" class="muted">No flows listed for this use case.</td></tr>'}</table></div>
+ <div class="panel"><h2>Threat model for this use case</h2><p class="small">${uth.length} threats come from the threat-model BOM for this use case.</p>${refs(uth, true)}</div></div></div>`;
+  }
+
+  // ------------------------------------------------------------------ heatmap
+  function heat() {
+    const cats = hmTax === "STRIDE" ? ["spoofing", "tampering", "repudiation", "information-disclosure", "denial-of-service", "elevation-of-privilege"] : [...new Set(D.threats.flatMap((t) => cat(t, "MAESTRO")))].sort();
+    const cell = (r, c) => nb(canon(r), "threat").filter((t) => cat(ent[t], hmTax).includes(c));
+    const mx = Math.max(1, ...entities.flatMap((r) => cats.map((c) => cell(r, c).length)));
+    const tot = cats.map((c) => D.threats.filter((t) => cat(t, hmTax).includes(c)).length);
+    $("#main").innerHTML = `<div class="note">Heatmap: where each kind of threat lands on the architecture. Select a number to list those threats. A threat with several categories counts in each.</div>
+ <div class="row2"><button class="btn ${hmTax === "STRIDE" ? "on" : ""}" data-tax="STRIDE">STRIDE</button><button class="btn ${hmTax === "MAESTRO" ? "on" : ""}" data-tax="MAESTRO">MAESTRO layers</button></div>
+ <div class="panel" style="overflow:auto"><table><tr><th>Component or actor</th>${cats.map((c) => `<th>${esc(c)}</th>`).join("")}<th>All</th></tr>
+ ${entities.map((r) => `<tr><td>${ref(r)}</td>${cats.map((c) => { const n = cell(r, c).length; return `<td class="h ${n ? "cl" : ""}" ${n ? `data-cell="${esc(r)}|${esc(c)}"` : ""} style="background:${n ? `rgba(107,79,187,${0.15 + n / mx * 0.6})` : "transparent"}">${n || ""}</td>`; }).join("")}<td class="h"><b>${nT(r)}</b></td></tr>`).join("")}
+ <tr><th>All threats</th>${tot.map((n) => `<th class="h">${n}</th>`).join("")}<th></th></tr></table></div><div class="panel" id="cellout"><span class="muted small">Select a number above.</span></div>`;
+    if (hmCell) showCell(hmCell);
+  }
+  function showCell(v) { hmCell = v; const [r, c] = v.split("|"); const th = nb(canon(r), "threat").filter((t) => cat(ent[t], hmTax).includes(c)); $("#cellout").innerHTML = `<h2>${esc(nm(r))} · ${esc(c)}</h2>${refs(th)}`; }
+
+  // ------------------------------------------------------------------ risks
+  function risks() {
+    const lv = ["very-low", "low", "medium", "high", "very-high", "certain"], im = ["negligible", "low", "moderate", "major", "catastrophic"];
+    const stray = D.risks.filter((r) => r.likelihood && r.impact && (!lv.includes(r.likelihood) || !im.includes(r.impact)));
+    const unrated = D.risks.filter((r) => !r.likelihood || !r.impact);
+    const tied = D.threats.filter((t) => riskThreats.has(t.id)).length;
+    $("#main").innerHTML = `<div class="note">Risks: how threats roll up. Each risk lists its threats, the controls planned in response, and the damage if it happens. Levels follow the CycloneDX 2.0 scale: likelihood very-low to certain, impact negligible to catastrophic. Where a risk lists several impacts, the highest is used.</div>
+ <div class="grid"><div class="panel"><h2>Risk matrix</h2><div style="overflow:auto"><table><tr><th></th>${im.map((i) => `<th>${i}</th>`).join("")}</tr>${lv.slice().reverse().map((l) => `<tr><th>${l}</th>${im.map((i) => { const rs = D.risks.filter((r) => r.likelihood === l && r.impact === i); return `<td class="h ${rs.length ? "cl" : ""}" ${rs.length ? `data-rcell="${esc(l)}|${esc(i)}"` : ""} style="background:${rs.length ? "#f4b4ac" : "var(--surface-2)"}">${rs.length || ""}</td>`; }).join("")}</tr>`).join("")}</table></div>${stray.length ? `<p><span class="chip t">${stray.length} risk(s) outside the schema scale</span></p>` : ""}${unrated.length ? `<p><span class="chip w">${unrated.length} risk(s) without a likelihood or impact</span></p>` : ""}<div id="rcellout" class="small" style="margin-top:8px"></div></div>
+ <div class="panel"><h2>Threats and risk</h2><p>${tied} of ${D.threats.length} threats feed at least one risk. The other ${D.threats.length - tied} are not named by any risk, so their impact is not quantified.</p><p class="small muted">${D.risks.some((r) => r.residual) ? "" : "No risk has a residual rating yet, so the effect of the controls cannot be shown."}</p></div></div>
+ ${D.risks.map((r) => `<div class="panel"><h2>${ref(r.id)}</h2><p class="small">${esc(r.statement)}</p><p>Likelihood ${lvlChip(r.likelihood)} Impact ${lvlChip(r.impact)} <span class="chip">${esc(r.status)}</span> <span class="chip">response: ${esc(r.strategy)}</span></p>
+ <h3>Threats (${r.relatedThreats.length})</h3>${refs(r.relatedThreats, true)}<h3>Damage if it happens</h3>${refs(r.damage)}<h3>Planned controls (${r.responseControls.length})</h3>${refs(r.responseControls, true)}<h3>Affects</h3>${refs([...new Set(r.affects.map(canon))])}</div>`).join("") || empty("No risks are loaded.")}`;
+  }
+
+  // ------------------------------------------------------------------ standards
+  function std() {
+    $("#main").innerHTML = `<div class="note">Standards: which requirements the controls satisfy, and how many threats stand behind each one. This is the link from the threat model to the standards named in the BOMs. A control that is only "recommended" does not mean the requirement is met.</div>
+ ${D.standards.map((s) => { const rq = D.requirements.filter((r) => r.standard === s.id); return `<div class="panel"><h2>${esc(s.name)} <span class="chip">${rq.length} requirements</span></h2><table><tr><th>Requirement</th><th>Controls</th><th>Threats behind it</th></tr>${rq.map((r) => { const c = nb(r.id, "control"), t = nbs(c, "threat"); return `<tr><td>${ref(r.id)}</td><td>${c.length}</td><td>${t.length}</td></tr>`; }).join("")}</table></div>`; }).join("") || empty("No standards are loaded. Standards come from the threat-model BOMs.")}`;
+  }
+
+  // ------------------------------------------------------------------ export
+  function trace() {
+    return D.threats.map((t) => {
+      const rq = nbs(t.mitigations, "req"), rk = nb(t.id, "risk");
+      return { "Use case": t.uc, "Threat ID": t.id, Threat: t.name, STRIDE: cat(t, "STRIDE").join("; "), MAESTRO: cat(t, "MAESTRO").join("; "), Affects: [...new Set(t.affects.map(canon))].map(nm).join("; "), Weaknesses: t.weaknesses.map(nm).join("; "), Controls: t.mitigations.map(nm).join("; "), Requirements: rq.map(nm).join("; "), Risks: rk.map(nm).join("; ") };
+    });
+  }
+  /** A CSV cell. A cell that starts with = + - @ is written with a leading quote so a spreadsheet does not run it as a formula. */
+  const csvCell = (v) => { let s = String(v); if (/^[=+\-@\t\r]/.test(s)) s = "'" + s; return '"' + s.replace(/"/g, '""') + '"'; };
+  function exportV() {
+    const rows = trace();
+    if (!rows.length) { $("#main").innerHTML = empty("There are no threats to export. Load a threat-model BOM."); return; }
+    const cols = Object.keys(rows[0]);
+    $("#main").innerHTML = `<div class="note">Export: one row per threat, joined across all data sets: affected items, weaknesses, controls, the standard requirements those controls satisfy, and the risks. It downloads as CSV, or you can print this page.</div>
+ <div class="panel"><div class="row2 noprint"><button class="btn primary" id="csv">Download CSV (${rows.length} rows)</button><button class="btn" id="prt">Print</button></div>
+ <div style="overflow:auto"><table><tr>${cols.map((c) => `<th>${esc(c)}</th>`).join("")}</tr>${rows.map((r) => `<tr>${cols.map((c) => `<td>${esc(r[c]) || '<span class="muted">-</span>'}</td>`).join("")}</tr>`).join("")}</table></div></div>`;
+    $("#prt").onclick = () => window.print();
+    $("#csv").onclick = () => {
+      const csv = [cols.map(csvCell).join(",")].concat(rows.map((r) => cols.map((c) => csvCell(r[c])).join(","))).join("\n");
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); a.download = "threat-traceability.csv"; a.click();
+    };
+  }
+
+  // ------------------------------------------------------------------ wiring
+  function start() {
+    document.addEventListener("click", (e) => {
+      if (!D) return;
+      const t = e.target.closest("[data-tab]"); if (t) return show(t.dataset.tab);
+      const k = e.target.closest("[data-exk]"); if (k) { exKind = k.dataset.exk; return explorer(); }
+      const u = e.target.closest("[data-uc]"); if (u) { ucSel = u.dataset.uc; return usecase(); }
+      const x = e.target.closest("[data-tax]"); if (x) { hmTax = x.dataset.tax; hmCell = null; return heat(); }
+      const c = e.target.closest("[data-cell]"); if (c) return showCell(c.dataset.cell);
+      const rc = e.target.closest("[data-rcell]"); if (rc) { const [l, i] = rc.dataset.rcell.split("|"); $("#rcellout").innerHTML = D.risks.filter((r) => r.likelihood === l && r.impact === i).map((r) => ref(r.id)).join(""); return; }
+      const d = e.target.closest("[data-id]"); if (d && d.closest("#main, #detail")) open(d.dataset.id);
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!D || (e.key !== "Enter" && e.key !== " ")) return;
+      const d = e.target.closest && e.target.closest("g[data-id]");
+      if (d) { e.preventDefault(); open(d.dataset.id); }
+    });
+  }
+
+  return { start, setData, clear, _test: { checks: () => checks(), layout: (b) => layout(b), views: { overview, arch, explorer, usecase, heat, risks, std, exportV } } };
+})();
+
+if (typeof module !== "undefined" && module.exports) module.exports = BomViews;
+
+</script>
+<script>
+// The BOM viewer v2 page: loads BOM files, builds the data with model.js, and shows the views.
+// The loading code follows v1's src/app.js (addText, addFiles, ordered, drag and drop).
+"use strict";
+
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const files = []; // {name, path, text, doc, role, useCase}, in the order added
+
+  function el(tag, attrs, ...kids) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === null || v === undefined) continue;
+      if (k === "text") node.textContent = v;
+      else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid !== null && kid !== undefined) node.append(kid);
+    return node;
+  }
+
+  // ---------------------------------------------------------------- messages
+  function message(kind, text) {
+    const box = el("div", { class: "msg " + kind }, el("span", { text }));
+    box.append(el("button", { type: "button", "aria-label": "Dismiss", text: "×", onclick: () => box.remove() }));
+    $("messages").append(box);
+  }
+  function clearMessages() { $("messages").replaceChildren(); }
+
+  // ---------------------------------------------------------------- loading
+  /** Add one file's text. Returns a problem message, or null when the file was added. */
+  function addText(name, path, text) {
+    if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+    let doc;
+    try {
+      doc = JSON.parse(text);
+    } catch (e) {
+      return name + " is not valid JSON: " + e.message;
+    }
+    if (!BomAnalysis.isCycloneDx2(doc)) {
+      return name + " is not a CycloneDX 2.0 BOM. The viewer takes BOMs with specFormat 'CycloneDX' and specVersion '2.0'.";
+    }
+    if (files.some((f) => f.text === text)) return name + " is already loaded.";
+    const same = files.findIndex((f) => f.name === name);
+    const entry = { name, path, text, doc, role: BomAnalysis.docRole(doc), useCase: BomAnalysis.useCaseOf(doc) };
+    if (same >= 0) {
+      files[same] = entry;
+      message("info", "Replaced the earlier " + name + " with the new file of the same name.");
+    } else {
+      files.push(entry);
+    }
+    return null;
+  }
+
+  async function addFiles(list) {
+    clearMessages();
+    for (const file of list) {
+      let text;
+      try {
+        text = await file.text();
+      } catch (e) {
+        message("error", file.name + " could not be read. Drop files, not folders.");
+        continue;
+      }
+      const problem = addText(file.name, file.webkitRelativePath || file.name, text);
+      if (problem) message("error", problem);
+    }
+    update();
+  }
+
+  function removeFile(i) {
+    files.splice(i, 1);
+    clearMessages();
+    update();
+  }
+
+  /** System BOMs first, then threat-model BOMs, each in the order added. */
+  function ordered() {
+    return files.filter((f) => f.role === "system").concat(files.filter((f) => f.role !== "system"));
+  }
+
+  // ---------------------------------------------------------------- showing
+  function renderFileList() {
+    const box = $("files");
+    box.replaceChildren();
+    for (const f of ordered()) {
+      const i = files.indexOf(f);
+      const role = f.role === "system" ? "system" : "threat model" + (typeof f.useCase === "string" ? " · " + f.useCase.replace(/^usecase:/, "") : "");
+      box.append(el("span", { class: "file", title: f.path },
+        el("span", { class: "dot", style: "background: var(" + (f.role === "system" ? "--c-system" : "--c-threat") + ")" }),
+        el("span", { class: "nm", text: f.name }),
+        el("span", { class: "role", text: role }),
+        el("button", { type: "button", "aria-label": "Remove " + f.name, title: "Remove", text: "×", onclick: () => removeFile(i) })));
+    }
+  }
+
+  let notesShown = [];
+  function update() {
+    renderFileList();
+    const has = files.length > 0;
+    $("clear").disabled = !has;
+    $("empty").hidden = has;
+    $("app").hidden = !has;
+    if (!has) { $("status").textContent = ""; BomViews.clear(); return; }
+    try {
+      const built = BomModel.build(ordered().map((f) => ({ name: f.name, doc: f.doc })));
+      for (const n of built.notes) message("info", n);
+      BomViews.setData(built.data);
+      const d = built.data;
+      $("status").textContent = files.length + (files.length === 1 ? " BOM · " : " BOMs · ") + d.threats.length + " threats · " + d.controls.length + " controls · " + d.risks.length + " risks";
+    } catch (e) {
+      BomViews.clear();
+      $("status").textContent = "";
+      message("error", "The views could not be built: " + e.message);
+    }
+  }
+
+  // ---------------------------------------------------------------- drag and drop
+  let dragTimer = null;
+  function showDragging() {
+    document.body.classList.add("dragging");
+    clearTimeout(dragTimer);
+    dragTimer = setTimeout(() => document.body.classList.remove("dragging"), 200);
+  }
+  function hasFiles(ev) { return !!ev.dataTransfer && Array.from(ev.dataTransfer.types || []).includes("Files"); }
+  function onDragOver(ev) {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    ev.dataTransfer.dropEffect = "copy";
+    showDragging();
+  }
+  function onDrop(ev) {
+    if (!hasFiles(ev)) return;
+    ev.preventDefault();
+    document.body.classList.remove("dragging");
+    addFiles(Array.from(ev.dataTransfer.files));
+  }
+
+  // ---------------------------------------------------------------- start
+  BomViews.start();
+  window.addEventListener("dragover", onDragOver);
+  window.addEventListener("drop", onDrop);
+  $("pick").addEventListener("change", (ev) => {
+    addFiles(Array.from(ev.target.files));
+    ev.target.value = "";
+  });
+  $("clear").addEventListener("click", () => {
+    files.length = 0;
+    clearMessages();
+    update();
+  });
+
+  // For tests and scripts: load BOM text without a file picker.
+  window.BomViewer = {
+    load(list) {
+      clearMessages();
+      for (const f of list) {
+        const problem = addText(f.name, f.path || f.name, f.text);
+        if (problem) message("error", problem);
+      }
+      update();
+    },
+  };
+})();
+
+</script>
+</body>
+</html>
