@@ -64,7 +64,9 @@ The Architecture page draws the zones, trust boundaries, components, actors and 
 - Every component and actor that a zone holds appears as a box inside that zone.
 - A zone that holds other zones is drawn as a group around them.
 - Every flow whose two ends are in zones appears as a line with an arrow from the source to the destination.
-- Every trust boundary between two neighbouring zone groups appears as a red dashed line.
+- Every trust boundary between two neighbouring zone groups appears as a red dashed line, named in a band under the zones.
+- Boxes, flows and trust boundaries show their threat count in the same black circle.
+- No line is drawn over a count, and no two counts overlap.
 - When a flow cannot be drawn because an end is not in a zone, the page says how many flows it did not draw.
 - The diagram fits the width of the page, so no part of it is hidden behind a scroll bar.
 - The user can zoom in and out, and go back to **Fit**.
@@ -523,6 +525,8 @@ When the user selects a component, actor, flow, zone or trust boundary in the di
 **Acceptance criteria**
 
 - Sections are separated by space and a thin line, not by boxes inside boxes.
+- Tables, charts and the diagram sit on one panel colour: a step darker than the page in light mode, and a step lighter in dark mode.
+- Summary tiles wrap their text, so nothing is cut off.
 - Text, tables and the diagram use the full width of the window. Names wrap instead of being cut short.
 - Charts sit side by side on wide windows and stack on narrow ones.
 - Bar charts have a baseline where the bars start, and each count sits right after its bar.

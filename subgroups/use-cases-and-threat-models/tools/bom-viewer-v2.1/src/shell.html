@@ -14,7 +14,7 @@
    (validated categorical slots, light and dark) only for use cases; one sequential blue for heat. */
 :root {
   color-scheme: light;
-  --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f3f5f8; --surface-3: #e9edf2;
+  --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f3f5f8; --surface-3: #e9edf2; --panel: #eef1f5;
   --line: #e6e9ee; --line-2: #d3d9e1; --text: #121620; --muted: #5c6573;
   --accent: #1f5fd6; --accent-on: #ffffff; --glow: rgba(31, 95, 214, .35);
   --alert: #b42318; --alert-soft: #fdf1ef; --crit: #dc3c3d; --seq: #257de0; --grid: rgba(15, 23, 42, .07);
@@ -27,7 +27,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733;
+    --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733; --panel: #131922;
     --line: #212935; --line-2: #2f3a4a; --text: #e6eaf0; --muted: #8b95a5;
     --accent: #6ea8ff; --accent-on: #0b0e13; --glow: rgba(110, 168, 255, .5);
     --alert: #ff8a80; --alert-soft: rgba(255, 138, 128, .1); --crit: #dc3c3d; --seq: #338ced; --grid: rgba(255, 255, 255, .05);
@@ -37,7 +37,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733;
+  --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733; --panel: #131922;
   --line: #212935; --line-2: #2f3a4a; --text: #e6eaf0; --muted: #8b95a5;
   --accent: #6ea8ff; --accent-on: #0b0e13; --glow: rgba(110, 168, 255, .5);
   --alert: #ff8a80; --alert-soft: rgba(255, 138, 128, .1); --crit: #dc3c3d; --seq: #338ced; --grid: rgba(255, 255, 255, .05);
@@ -151,7 +151,11 @@ button.kpi:hover { border-color: var(--accent); box-shadow: 0 0 0 4px var(--glow
 .kpi-l { font-size: 12px; color: var(--muted); }
 .kpi-v { font-size: 24px; font-weight: 600; line-height: 1.25; font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .kpi-v.alert { color: var(--alert); }
-.kpi-s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-s { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.kline { display: flex; align-items: baseline; gap: 6px; }
+.kline .dot { position: relative; top: -1px; }
+.kline span { flex: 1; min-width: 0; }
+.kline b { font-family: var(--mono); font-weight: 600; color: var(--text); }
 .lnk { padding: 0; border: 0; background: none; color: var(--accent); text-align: left; font-size: inherit; line-height: inherit; }
 .lnk:hover { text-decoration: underline; text-underline-offset: 2px; }
 .lnks { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; }
@@ -167,11 +171,15 @@ details > summary { cursor: pointer; color: var(--accent); font-size: 12px; }
 details[open] > summary { margin-bottom: 6px; }
 
 /* ---------------------------------------------------------------- tables */
-.tscroll { overflow-x: auto; max-width: 100%; }
+.tscroll { overflow-x: auto; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.tscroll table th, .tscroll table td { border-bottom-color: var(--line-2); }
+.tscroll tbody tr:last-child > td { border-bottom: 0; }
+/* A chart sits on the same panel as a table. */
+.bars { padding: 12px 12px 12px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 th { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; border-bottom-color: var(--line-2); }
-tbody tr:hover > td { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+tbody tr:hover > td { background: color-mix(in srgb, var(--surface) 70%, transparent); }
 td.n, th.n { text-align: right; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
 .fname { overflow-wrap: anywhere; }
 table.threats td { min-width: 120px; }
@@ -179,7 +187,7 @@ table.threats td.tcell { min-width: 300px; max-width: 520px; }
 .tname { font-weight: 600; }
 .tdesc { font-size: 12px; color: var(--muted); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 table.tri td { min-width: 240px; }
-table.tri td.k { background: var(--surface-2); border-right: 1px solid var(--line); }
+table.tri td.k { background: color-mix(in srgb, var(--surface) 60%, transparent); border-right: 1px solid var(--line-2); }
 table.checks .grp-r th { padding: 16px 12px 6px; color: var(--text); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--line-2); }
 table.heat th.h { white-space: normal; text-align: center; vertical-align: bottom; min-width: 64px; }
 table.heat td.h { text-align: center; font-family: var(--mono); font-size: 12px; background: color-mix(in srgb, var(--seq) var(--p, 0%), transparent); }
@@ -196,10 +204,10 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
    The labels have a fixed width, so one baseline can run down the chart where every bar starts.
    The count sits right after the end of its bar; the track's right padding leaves room for it after a full-length bar. */
 .bars { --lw: 220px; position: relative; display: flex; flex-direction: column; gap: 2px; }
-.bars::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(6px + var(--lw) + 12px); width: 1px; background: var(--line-2); pointer-events: none; }
+.bars::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: calc(12px + var(--lw) + 12px); width: 1px; background: var(--line-2); pointer-events: none; }
 @media (max-width: 600px) { .bars { --lw: 140px; } }
 .bar-row { display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 14px; }
-button.bar-row:hover { background: var(--surface-2); }
+button.bar-row:hover { background: var(--surface); }
 .bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-l.alert { color: var(--alert); }
 .zero { color: var(--muted); }
@@ -211,7 +219,7 @@ button.bar-row:hover { background: var(--surface-2); }
 .bar-n { flex: none; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- architecture diagram */
-#svgwrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background-color: var(--surface); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 20px 20px; }
+#svgwrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background-color: var(--panel); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 20px 20px; }
 #svgwrap svg { display: block; height: auto; width: calc(var(--sw) * var(--z, 1)); max-width: none; }
 #svgwrap[data-zoom="fit"] svg { width: 100%; }
 .zoom .btn.ghost { min-width: 32px; justify-content: center; padding: 0 8px; font-family: var(--mono); font-size: 14px; }
@@ -223,7 +231,7 @@ body.arch-full #archsec .lead { display: none; }
 body.arch-full #svgwrap { min-height: 0; flex: 0 1 auto; }
 body.arch-full #archinfo { flex: 1; min-height: 0; overflow: auto; padding: 16px 0 32px; }
 svg text { font: 12px var(--sans); fill: var(--text); }
-.zone { fill: color-mix(in srgb, var(--surface-2) 70%, transparent); stroke: var(--line-2); stroke-dasharray: 3 4; }
+.zone { fill: color-mix(in srgb, var(--surface) 45%, transparent); stroke: var(--line-2); stroke-dasharray: 3 4; }
 .zone-t, .grp-t { fill: var(--muted); font-weight: 600; letter-spacing: .08em; }
 .grp { fill: none; stroke: var(--line-2); stroke-dasharray: 1 5; }
 .zone-g.sel .zone, .zone-g:hover .zone { stroke: var(--accent); stroke-dasharray: none; }
@@ -239,15 +247,14 @@ svg text { font: 12px var(--sans); fill: var(--text); }
 .edge.sel { stroke-width: 3; filter: drop-shadow(0 0 4px var(--glow)); }
 .hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; pointer-events: stroke; }
 .arrow { fill: var(--muted); }
-.cnt { fill: var(--text); }
+.cnt { fill: var(--text); stroke: var(--panel); stroke-width: 2.5; paint-order: stroke; }
 .cnt-t { fill: var(--surface); font-weight: 600; }
-.cnt.zero { fill: var(--surface-2); stroke: var(--line-2); }
+.cnt.zero { fill: var(--surface); stroke: var(--line-2); stroke-width: 1; }
 .cnt-t.zero-t { fill: var(--muted); }
 .node.sel .cnt, .node:hover .cnt { fill: var(--accent); }
 .bnd { stroke: var(--crit); stroke-width: 1.5; stroke-dasharray: 6 5; }
-.bnd-c { fill: var(--crit); }
-.node.sel .bnd-c { filter: drop-shadow(0 0 6px var(--crit)); }
-.bnd-t { fill: #ffffff; font-weight: 600; }
+.bnd-l { fill: var(--crit); font-size: 12px; font-weight: 600; }
+.node:hover .bnd-l, .node.sel .bnd-l { text-decoration: underline; }
 .dim { opacity: .15; }
 
 /* ---------------------------------------------------------------- details drawer and tooltip */

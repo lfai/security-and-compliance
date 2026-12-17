@@ -236,9 +236,10 @@ const BomViews = (function () {
     const L = checks(), open = L.filter((x) => x.ids.length).length, ucs = tmUseCases();
     const impl = D.controls.filter((c) => c.status === "implemented").length;
     const rated = D.threats.filter((t) => threatRisk[t.id]).length;
-    const tile = (label, value, sub, to, alert) => `<${to ? `button type="button" data-tab="${to}"` : "div"} class="kpi"><span class="kpi-l">${esc(label)}</span><span class="kpi-v${alert ? " alert" : ""}">${value}</span><span class="kpi-s" title="${esc(sub)}">${esc(sub)}</span></${to ? "button" : "div"}>`;
-    return `<div class="kpis">${tile("Use cases", ucs.length, ucs.map((u) => u.name).join(", ") || "No threat-model BOM loaded")}
- ${tile("Threats", D.threats.length, ucs.map((u) => `${u.name} ${u.threats.length}`).join(" · ") || "none", "threats")}
+    const tile = (label, value, sub, to, alert) => `<${to ? `button type="button" data-tab="${to}"` : "div"} class="kpi"><span class="kpi-l">${esc(label)}</span><span class="kpi-v${alert ? " alert" : ""}">${value}</span><span class="kpi-s">${sub}</span></${to ? "button" : "div"}>`;
+    const ucLines = (f) => ucs.map((u) => `<span class="kline">${ucDot(u.id)}<span>${esc(u.name)}</span>${f ? `<b>${f(u)}</b>` : ""}</span>`).join("");
+    return `<div class="kpis">${tile("Use cases", ucs.length, ucLines() || "No threat-model BOM loaded")}
+ ${tile("Threats", D.threats.length, ucLines((u) => u.threats.length) || "none", "threats")}
  ${tile("Controls", D.controls.length, `${impl} implemented`)}
  ${tile("Risks", D.risks.length, `${rated} of ${plural(D.threats.length, "threat")} rated`)}
  ${tile("Data checks", open, `with findings, of ${L.length} checks`, "checks", open > 0)}</div>`;
@@ -448,7 +449,7 @@ const BomViews = (function () {
   function arch() {
     const L = layout(false);
     const cols = [];
-    const cw = 200, nw = 176, nh = 56, gapIn = 64, gapGrp = 96, x0 = 24, headH = 88, step = 70;
+    const cw = 232, nw = 210, nh = 56, gapIn = 64, gapGrp = 96, x0 = 24, headH = 88, step = 70;
     let x = x0; const gx = [];
     L.groups.forEach((g, gi) => {
       const start = x;
@@ -456,28 +457,41 @@ const BomViews = (function () {
       gx.push({ x0: start - 10, x1: x + 10, g }); x += gapGrp;
     });
     if (!cols.length) { $("#main").innerHTML = empty("There is no architecture to draw. Load a system BOM that has zones, components or flows."); return; }
-    const W = Math.max(600, x - gapGrp + x0), maxItems = Math.max(1, ...cols.map((c) => c.items.length)), H = headH + maxItems * step + 40;
+    // Trust boundaries sit in the gap between two neighbouring groups. Their names and counts go in a band under the zones.
+    const byGap = dict();
+    L.links.forEach((l) => { if (l.b === l.a + 1) (byGap[l.a] = byGap[l.a] || []).push(l); });
+    const rows = Math.max(0, ...Object.values(byGap).map((v) => v.length));
+    const W = Math.max(600, x - gapGrp + x0), maxItems = Math.max(1, ...cols.map((c) => c.items.length));
+    const zoneBottom = headH + maxItems * step + 30, H = zoneBottom + 10 + (rows ? 12 + rows * 26 : 0);
     const pos = dict(), colOf = dict(), nodeUcs = nodeUseCases();
     cols.forEach((c, ci) => c.items.forEach((id, i) => { colOf[id] = ci; pos[id] = { x: c.x + (cw - nw) / 2, y: headH + i * step }; }));
     const onUc = (id) => !archUc || (nodeUcs[id] && nodeUcs[id].has(archUc));
+    /** The one threat-count badge: a black circle with the number, used on boxes, flows and trust boundaries. */
+    const badge = (cx, cy, n) => `<circle class="cnt${n ? "" : " zero"}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="10"/><text class="cnt-t${n ? "" : " zero-t"}" x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle">${n}</text>`;
     let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="--sw:${W}px" data-w="${W}" data-h="${H}" role="group" aria-label="Architecture diagram"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>`;
-    gx.forEach((o) => { if (o.g.nested) svg += `<rect class="grp" x="${o.x0}" y="8" width="${o.x1 - o.x0}" height="${H - 16}" rx="10"/><text class="grp-t" x="${o.x0 + 12}" y="28">${esc(trunc(o.g.name.toUpperCase(), 40))}</text>`; });
+    gx.forEach((o) => { if (o.g.nested) svg += `<rect class="grp" x="${o.x0}" y="8" width="${o.x1 - o.x0}" height="${zoneBottom}" rx="10"/><text class="grp-t" x="${o.x0 + 12}" y="28">${esc(trunc(o.g.name.toUpperCase(), 40))}</text>`; });
     cols.forEach((c) => {
       const can = c.id && ent[c.id];
-      svg += `<g class="node zone-g${can && archSel === c.id ? " sel" : ""}" ${can ? `data-id="${esc(c.id)}" tabindex="0" role="button" data-tip="Zone: ${esc(c.name)}"` : ""} aria-label="Zone ${esc(c.name)}"><rect class="zone" x="${c.x}" y="42" width="${cw}" height="${H - 52}" rx="10"/><text class="zone-t" x="${c.x + 12}" y="64">${esc(trunc(c.name.toUpperCase(), 26))}</text></g>`;
+      svg += `<g class="node zone-g${can && archSel === c.id ? " sel" : ""}" ${can ? `data-id="${esc(c.id)}" tabindex="0" role="button" data-tip="Zone: ${esc(c.name)}"` : ""} aria-label="Zone ${esc(c.name)}"><rect class="zone" x="${c.x}" y="42" width="${cw}" height="${zoneBottom - 42}" rx="10"/><text class="zone-t" x="${c.x + 12}" y="64">${esc(trunc(c.name.toUpperCase(), 28))}</text></g>`;
     });
-    // Trust boundaries: a dashed line in the gap between two neighbouring groups, with one count per boundary.
-    const byGap = dict();
-    L.links.forEach((l) => { if (l.b === l.a + 1) (byGap[l.a] = byGap[l.a] || []).push(l); });
-    Object.keys(byGap).forEach((a) => {
-      const bx = (gx[a].x1 + gx[+a + 1].x0) / 2;
-      svg += `<line class="bnd" x1="${bx}" y1="12" x2="${bx}" y2="${H - 12}"/>`;
+    // The dashed line of each trust boundary runs the full height. In the band under the zones, each boundary in the gap
+    // has its own row: a count badge on the line, and the boundary's name beside it.
+    const gapX = Object.keys(byGap).map((a) => [+a, (gx[a].x1 + gx[+a + 1].x0) / 2]).sort((p, q) => p[1] - q[1]);
+    let bnds = "";
+    gapX.forEach(([a, bx], gi) => {
+      svg += `<line class="bnd" x1="${bx}" y1="12" x2="${bx}" y2="${H - 8}"/>`;
+      const room = ((gi + 1 < gapX.length ? gapX[gi + 1][1] : W) - bx - 34) / 6.6;
       byGap[a].forEach((l, i) => {
-        const n = nb(l.id, "threat").length, cy = H - 44 - i * 30;
-        svg += `<g class="node${archSel === l.id ? " sel" : ""}" data-id="${esc(l.id)}" tabindex="0" role="button" aria-label="${esc(nm(l.id))}, ${plural(n, "threat")}" data-tip="Trust boundary: ${esc(nm(l.id))} · ${plural(n, "threat")}"><circle class="bnd-c" cx="${bx}" cy="${cy}" r="11"/><text class="bnd-t" x="${bx}" y="${cy + 4}" text-anchor="middle">${n}</text></g>`;
+        const n = nb(l.id, "threat").length, cy = zoneBottom + 22 + i * 26;
+        bnds += `<g class="node${archSel === l.id ? " sel" : ""}" data-id="${esc(l.id)}" tabindex="0" role="button" aria-label="Trust boundary ${esc(nm(l.id))}, ${plural(n, "threat")}" data-tip="Trust boundary: ${esc(nm(l.id))} · ${plural(n, "threat")}">${badge(bx, cy, n)}<text class="bnd-l" x="${bx + 16}" y="${cy + 4}">${esc(trunc(nm(l.id), Math.max(8, Math.floor(room))))}</text></g>`;
       });
     });
-    const used = dict(); let skipped = 0;
+    // Each count badge goes where it hits no other badge and no box, so lines and other badges never cover a number.
+    const placed = [];
+    Object.keys(pos).forEach((id) => placed.push([pos[id].x + nw - 20, pos[id].y + 34]));
+    const inBox = (px, py) => Object.keys(pos).some((id) => px > pos[id].x - 12 && px < pos[id].x + nw + 12 && py > pos[id].y - 12 && py < pos[id].y + nh + 12);
+    const free = (px, py) => !inBox(px, py) && placed.every(([qx, qy]) => Math.hypot(px - qx, py - qy) > 23);
+    const used = dict(); let skipped = 0, badges = "";
     D.flows.forEach((f) => {
       const s = canon(f.source), d = canon(f.destination);
       if (!pos[s] || !pos[d] || s === d) { skipped++; return; }
@@ -487,8 +501,10 @@ const BomViews = (function () {
       if (cs === cd) { x1 = pos[s].x + nw; y1 = cy(s); x2 = pos[d].x + nw; y2 = cy(d); const o = 34 + 12 * (used[key] - 1); c1x = x1 + o; c1y = y1; c2x = x2 + o; c2y = y2; }
       else if (cs < cd) { x1 = pos[s].x + nw; y1 = cy(s); x2 = pos[d].x; y2 = cy(d); const bow = cd - cs > 1 ? -50 * (cd - cs - 1) : 0; c1x = x1 + 60; c1y = y1 + bow; c2x = x2 - 60; c2y = y2 + bow; }
       else { x1 = pos[s].x; y1 = cy(s); x2 = pos[d].x + nw; y2 = cy(d); const bow = cs - cd > 1 ? -50 * (cs - cd - 1) : 0; c1x = x1 - 60; c1y = y1 + bow; c2x = x2 + 60; c2y = y2 + bow; }
-      const t = 0.5;
-      const lx = (1 - t) ** 3 * x1 + 3 * (1 - t) ** 2 * t * c1x + 3 * (1 - t) * t * t * c2x + t ** 3 * x2, ly = (1 - t) ** 3 * y1 + 3 * (1 - t) ** 2 * t * c1y + 3 * (1 - t) * t * t * c2y + t ** 3 * y2;
+      const B = (t) => [(1 - t) ** 3 * x1 + 3 * (1 - t) ** 2 * t * c1x + 3 * (1 - t) * t * t * c2x + t ** 3 * x2, (1 - t) ** 3 * y1 + 3 * (1 - t) ** 2 * t * c1y + 3 * (1 - t) * t * t * c2y + t ** 3 * y2];
+      const tries = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73, 0.2, 0.8];
+      const at = tries.map(B).find(([px, py]) => free(px, py)) || B(0.5);
+      placed.push(at);
       // One line per use case, side by side, in the use case's colour. A flow in no use case gets one grey line.
       const lanes = f.usecases.length ? f.usecases : [null];
       const len = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
@@ -500,21 +516,22 @@ const BomViews = (function () {
         const P = (px, py) => `${(px + nx * o).toFixed(1)},${(py + ny * o).toFixed(1)}`;
         svg += `<path class="edge${u === null ? "" : " " + ucClass(u)}${archSel === f.id ? " sel" : ""}" data-id="${esc(f.id)}" d="M${P(x1, y1)} C${P(c1x, c1y)} ${P(c2x, c2y)} ${P(x2, y2)}"${i === lanes.length - 1 ? ' marker-end="url(#ar)"' : ""}/>`;
       });
-      svg += `<path class="hit" data-id="${esc(f.id)}" data-tip="${esc(tip)}" d="M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}"/>
- <g class="node${archSel === f.id ? " sel" : ""}" data-id="${esc(f.id)}" tabindex="0" role="button" aria-label="${esc(f.name)}, ${plural(n, "threat")}" data-tip="${esc(tip)}"><circle class="cnt${n ? "" : " zero"}" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="10"/><text class="cnt-t${n ? "" : " zero-t"}" x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle">${n}</text></g></g>`;
+      svg += `<path class="hit" data-id="${esc(f.id)}" data-tip="${esc(tip)}" d="M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}"/></g>`;
+      badges += `<g class="node${archSel === f.id ? " sel" : ""}${dim}" data-id="${esc(f.id)}" tabindex="0" role="button" aria-label="${esc(f.name)}, ${plural(n, "threat")}" data-tip="${esc(tip)}">${badge(at[0], at[1], n)}</g>`;
     });
     Object.keys(pos).forEach((id) => {
       const p = pos[id], n = nT(id), e = ent[id], uses = [...(nodeUcs[id] || [])];
-      const dots = uses.map((u, i) => `<circle class="udot ${ucClass(u)}" cx="${p.x + nw - 12 - i * 10}" cy="${p.y + 12}" r="3.5"/>`).join("");
+      const dots = uses.map((u, i) => `<circle class="udot ${ucClass(u)}" cx="${p.x + nw - 14 - i * 10}" cy="${p.y + 12}" r="3.5"/>`).join("");
       const tip = `${e.label} · ${plural(n, "threat")}${uses.length ? " · " + uses.map(ucLabel).join(", ") : ""}`;
-      svg += `<g class="node${archSel === id ? " sel" : ""}${onUc(id) ? "" : " dim"}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(e.label)}, ${plural(n, "threat")}" data-tip="${esc(tip)}"><rect class="box" x="${p.x}" y="${p.y}" width="${nw}" height="${nh}" rx="6"/><text class="t1" x="${p.x + 12}" y="${p.y + 24}">${esc(trunc(e.label, uses.length > 1 ? 19 : 21))}</text><text class="t2" x="${p.x + 12}" y="${p.y + 43}">${esc(shortType(e.type || e.kind))} · ${plural(n, "threat")}</text>${dots}</g>`;
+      svg += `<g class="node${archSel === id ? " sel" : ""}${onUc(id) ? "" : " dim"}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(e.label)}, ${plural(n, "threat")}" data-tip="${esc(tip)}"><rect class="box" x="${p.x}" y="${p.y}" width="${nw}" height="${nh}" rx="6"/><text class="t1" x="${p.x + 12}" y="${p.y + 24}">${esc(trunc(e.label, 22))}</text><text class="t2" x="${p.x + 12}" y="${p.y + 43}">${esc(shortType(e.type || e.kind))}</text>${dots}${badge(p.x + nw - 20, p.y + 34, n)}</g>`;
     });
-    svg += "</svg>";
+    // Badges last, so no line is drawn over a number.
+    svg += badges + bnds + "</svg>";
     const ucs = D.usecases.filter((u) => D.flows.some((f) => f.usecases.includes(u.id)));
     const seg = ucs.length ? `<div class="seg-ctl" role="group" aria-label="Highlight a use case"><button type="button" data-archuc="" aria-pressed="${!archUc}">All use cases</button>${ucs.map((u) => `<button type="button" data-archuc="${esc(u.id)}" aria-pressed="${archUc === u.id}">${ucDot(u.id)}${esc(u.name)}</button>`).join("")}</div>` : "";
     const zoomCtl = `<div class="toolbar-r noprint zoom" role="group" aria-label="Diagram size"><button type="button" class="btn ghost" data-archzoom="out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" class="btn ghost" data-archzoom="fit" id="zoomlbl" title="Fit to the width">Fit</button><button type="button" class="btn ghost" data-archzoom="in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" class="btn" data-archfull id="fullbtn"></button></div>`;
     $("#main").innerHTML = `<div class="page"><section class="sec" id="archsec"><div class="sec-h"><h2>Architecture</h2><span class="toolbar-r">${seg}${zoomCtl}</span></div>
- <p class="lead">The system BOM drawn by zone. Each flow has one line per use case, in that use case's colour, and the dots on a box show which use cases reach it. Numbers count the threats on each item. Red dashed lines are trust boundaries. Select an item to see its threats and mitigations below the diagram. Use <b>Full view</b> to fill the window, with the diagram at the top and the details under it, or <b>+</b> and <b>−</b> to zoom.${skipped ? ` ${plural(skipped, "flow")} not drawn because an end is not placed in a zone.` : ""}</p>
+ <p class="lead">The system BOM drawn by zone. Each flow has one line per use case, in that use case's colour, and the dots on a box show which use cases reach it. The black circles count the threats on each box, flow and trust boundary. Red dashed lines are trust boundaries, named under the zones. Select an item to see its threats and mitigations below the diagram. Use <b>Full view</b> to fill the window, with the diagram at the top and the details under it, or <b>+</b> and <b>−</b> to zoom.${skipped ? ` ${plural(skipped, "flow")} not drawn because an end is not placed in a zone.` : ""}</p>
  <div id="svgwrap">${svg}</div></section><section class="sec" id="archinfo">${archInfo()}</section></div>`;
     applyZoom();
   }

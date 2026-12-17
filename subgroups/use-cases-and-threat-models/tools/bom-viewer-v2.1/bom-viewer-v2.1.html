@@ -14,7 +14,7 @@
    (validated categorical slots, light and dark) only for use cases; one sequential blue for heat. */
 :root {
   color-scheme: light;
-  --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f3f5f8; --surface-3: #e9edf2;
+  --bg: #f7f8fa; --surface: #ffffff; --surface-2: #f3f5f8; --surface-3: #e9edf2; --panel: #eef1f5;
   --line: #e6e9ee; --line-2: #d3d9e1; --text: #121620; --muted: #5c6573;
   --accent: #1f5fd6; --accent-on: #ffffff; --glow: rgba(31, 95, 214, .35);
   --alert: #b42318; --alert-soft: #fdf1ef; --crit: #dc3c3d; --seq: #257de0; --grid: rgba(15, 23, 42, .07);
@@ -27,7 +27,7 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     color-scheme: dark;
-    --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733;
+    --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733; --panel: #131922;
     --line: #212935; --line-2: #2f3a4a; --text: #e6eaf0; --muted: #8b95a5;
     --accent: #6ea8ff; --accent-on: #0b0e13; --glow: rgba(110, 168, 255, .5);
     --alert: #ff8a80; --alert-soft: rgba(255, 138, 128, .1); --crit: #dc3c3d; --seq: #338ced; --grid: rgba(255, 255, 255, .05);
@@ -37,7 +37,7 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733;
+  --bg: #0b0e13; --surface: #11161e; --surface-2: #171d27; --surface-3: #1f2733; --panel: #131922;
   --line: #212935; --line-2: #2f3a4a; --text: #e6eaf0; --muted: #8b95a5;
   --accent: #6ea8ff; --accent-on: #0b0e13; --glow: rgba(110, 168, 255, .5);
   --alert: #ff8a80; --alert-soft: rgba(255, 138, 128, .1); --crit: #dc3c3d; --seq: #338ced; --grid: rgba(255, 255, 255, .05);
@@ -151,7 +151,11 @@ button.kpi:hover { border-color: var(--accent); box-shadow: 0 0 0 4px var(--glow
 .kpi-l { font-size: 12px; color: var(--muted); }
 .kpi-v { font-size: 24px; font-weight: 600; line-height: 1.25; font-family: var(--mono); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
 .kpi-v.alert { color: var(--alert); }
-.kpi-s { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kpi-s { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.kline { display: flex; align-items: baseline; gap: 6px; }
+.kline .dot { position: relative; top: -1px; }
+.kline span { flex: 1; min-width: 0; }
+.kline b { font-family: var(--mono); font-weight: 600; color: var(--text); }
 .lnk { padding: 0; border: 0; background: none; color: var(--accent); text-align: left; font-size: inherit; line-height: inherit; }
 .lnk:hover { text-decoration: underline; text-underline-offset: 2px; }
 .lnks { display: inline-flex; flex-wrap: wrap; gap: 2px 14px; }
@@ -167,11 +171,15 @@ details > summary { cursor: pointer; color: var(--accent); font-size: 12px; }
 details[open] > summary { margin-bottom: 6px; }
 
 /* ---------------------------------------------------------------- tables */
-.tscroll { overflow-x: auto; max-width: 100%; }
+.tscroll { overflow-x: auto; max-width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+.tscroll table th, .tscroll table td { border-bottom-color: var(--line-2); }
+.tscroll tbody tr:last-child > td { border-bottom: 0; }
+/* A chart sits on the same panel as a table. */
+.bars { padding: 12px 12px 12px 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 table { border-collapse: collapse; width: 100%; font-size: 14px; }
 th, td { padding: 10px 12px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); }
 th { font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; border-bottom-color: var(--line-2); }
-tbody tr:hover > td { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+tbody tr:hover > td { background: color-mix(in srgb, var(--surface) 70%, transparent); }
 td.n, th.n { text-align: right; font-family: var(--mono); font-size: 12px; white-space: nowrap; }
 .fname { overflow-wrap: anywhere; }
 table.threats td { min-width: 120px; }
@@ -179,7 +187,7 @@ table.threats td.tcell { min-width: 300px; max-width: 520px; }
 .tname { font-weight: 600; }
 .tdesc { font-size: 12px; color: var(--muted); margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 table.tri td { min-width: 240px; }
-table.tri td.k { background: var(--surface-2); border-right: 1px solid var(--line); }
+table.tri td.k { background: color-mix(in srgb, var(--surface) 60%, transparent); border-right: 1px solid var(--line-2); }
 table.checks .grp-r th { padding: 16px 12px 6px; color: var(--text); font-size: 12px; text-transform: uppercase; letter-spacing: .06em; border-bottom: 1px solid var(--line-2); }
 table.heat th.h { white-space: normal; text-align: center; vertical-align: bottom; min-width: 64px; }
 table.heat td.h { text-align: center; font-family: var(--mono); font-size: 12px; background: color-mix(in srgb, var(--seq) var(--p, 0%), transparent); }
@@ -196,10 +204,10 @@ dl.facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
    The labels have a fixed width, so one baseline can run down the chart where every bar starts.
    The count sits right after the end of its bar; the track's right padding leaves room for it after a full-length bar. */
 .bars { --lw: 220px; position: relative; display: flex; flex-direction: column; gap: 2px; }
-.bars::before { content: ""; position: absolute; top: 0; bottom: 0; left: calc(6px + var(--lw) + 12px); width: 1px; background: var(--line-2); pointer-events: none; }
+.bars::before { content: ""; position: absolute; top: 12px; bottom: 12px; left: calc(12px + var(--lw) + 12px); width: 1px; background: var(--line-2); pointer-events: none; }
 @media (max-width: 600px) { .bars { --lw: 140px; } }
 .bar-row { display: grid; grid-template-columns: var(--lw) minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; padding: 4px 6px; border: 0; border-radius: 6px; background: none; text-align: left; font-size: 14px; }
-button.bar-row:hover { background: var(--surface-2); }
+button.bar-row:hover { background: var(--surface); }
 .bar-l { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bar-l.alert { color: var(--alert); }
 .zero { color: var(--muted); }
@@ -211,7 +219,7 @@ button.bar-row:hover { background: var(--surface-2); }
 .bar-n { flex: none; font-family: var(--mono); font-size: 12px; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- architecture diagram */
-#svgwrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background-color: var(--surface); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 20px 20px; }
+#svgwrap { overflow: auto; border: 1px solid var(--line); border-radius: 12px; background-color: var(--panel); background-image: radial-gradient(var(--grid) 1px, transparent 1px); background-size: 20px 20px; }
 #svgwrap svg { display: block; height: auto; width: calc(var(--sw) * var(--z, 1)); max-width: none; }
 #svgwrap[data-zoom="fit"] svg { width: 100%; }
 .zoom .btn.ghost { min-width: 32px; justify-content: center; padding: 0 8px; font-family: var(--mono); font-size: 14px; }
@@ -223,7 +231,7 @@ body.arch-full #archsec .lead { display: none; }
 body.arch-full #svgwrap { min-height: 0; flex: 0 1 auto; }
 body.arch-full #archinfo { flex: 1; min-height: 0; overflow: auto; padding: 16px 0 32px; }
 svg text { font: 12px var(--sans); fill: var(--text); }
-.zone { fill: color-mix(in srgb, var(--surface-2) 70%, transparent); stroke: var(--line-2); stroke-dasharray: 3 4; }
+.zone { fill: color-mix(in srgb, var(--surface) 45%, transparent); stroke: var(--line-2); stroke-dasharray: 3 4; }
 .zone-t, .grp-t { fill: var(--muted); font-weight: 600; letter-spacing: .08em; }
 .grp { fill: none; stroke: var(--line-2); stroke-dasharray: 1 5; }
 .zone-g.sel .zone, .zone-g:hover .zone { stroke: var(--accent); stroke-dasharray: none; }
@@ -239,15 +247,14 @@ svg text { font: 12px var(--sans); fill: var(--text); }
 .edge.sel { stroke-width: 3; filter: drop-shadow(0 0 4px var(--glow)); }
 .hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; pointer-events: stroke; }
 .arrow { fill: var(--muted); }
-.cnt { fill: var(--text); }
+.cnt { fill: var(--text); stroke: var(--panel); stroke-width: 2.5; paint-order: stroke; }
 .cnt-t { fill: var(--surface); font-weight: 600; }
-.cnt.zero { fill: var(--surface-2); stroke: var(--line-2); }
+.cnt.zero { fill: var(--surface); stroke: var(--line-2); stroke-width: 1; }
 .cnt-t.zero-t { fill: var(--muted); }
 .node.sel .cnt, .node:hover .cnt { fill: var(--accent); }
 .bnd { stroke: var(--crit); stroke-width: 1.5; stroke-dasharray: 6 5; }
-.bnd-c { fill: var(--crit); }
-.node.sel .bnd-c { filter: drop-shadow(0 0 6px var(--crit)); }
-.bnd-t { fill: #ffffff; font-weight: 600; }
+.bnd-l { fill: var(--crit); font-size: 12px; font-weight: 600; }
+.node:hover .bnd-l, .node.sel .bnd-l { text-decoration: underline; }
 .dim { opacity: .15; }
 
 /* ---------------------------------------------------------------- details drawer and tooltip */
@@ -1672,9 +1679,10 @@ const BomViews = (function () {
     const L = checks(), open = L.filter((x) => x.ids.length).length, ucs = tmUseCases();
     const impl = D.controls.filter((c) => c.status === "implemented").length;
     const rated = D.threats.filter((t) => threatRisk[t.id]).length;
-    const tile = (label, value, sub, to, alert) => `<${to ? `button type="button" data-tab="${to}"` : "div"} class="kpi"><span class="kpi-l">${esc(label)}</span><span class="kpi-v${alert ? " alert" : ""}">${value}</span><span class="kpi-s" title="${esc(sub)}">${esc(sub)}</span></${to ? "button" : "div"}>`;
-    return `<div class="kpis">${tile("Use cases", ucs.length, ucs.map((u) => u.name).join(", ") || "No threat-model BOM loaded")}
- ${tile("Threats", D.threats.length, ucs.map((u) => `${u.name} ${u.threats.length}`).join(" · ") || "none", "threats")}
+    const tile = (label, value, sub, to, alert) => `<${to ? `button type="button" data-tab="${to}"` : "div"} class="kpi"><span class="kpi-l">${esc(label)}</span><span class="kpi-v${alert ? " alert" : ""}">${value}</span><span class="kpi-s">${sub}</span></${to ? "button" : "div"}>`;
+    const ucLines = (f) => ucs.map((u) => `<span class="kline">${ucDot(u.id)}<span>${esc(u.name)}</span>${f ? `<b>${f(u)}</b>` : ""}</span>`).join("");
+    return `<div class="kpis">${tile("Use cases", ucs.length, ucLines() || "No threat-model BOM loaded")}
+ ${tile("Threats", D.threats.length, ucLines((u) => u.threats.length) || "none", "threats")}
  ${tile("Controls", D.controls.length, `${impl} implemented`)}
  ${tile("Risks", D.risks.length, `${rated} of ${plural(D.threats.length, "threat")} rated`)}
  ${tile("Data checks", open, `with findings, of ${L.length} checks`, "checks", open > 0)}</div>`;
@@ -1884,7 +1892,7 @@ const BomViews = (function () {
   function arch() {
     const L = layout(false);
     const cols = [];
-    const cw = 200, nw = 176, nh = 56, gapIn = 64, gapGrp = 96, x0 = 24, headH = 88, step = 70;
+    const cw = 232, nw = 210, nh = 56, gapIn = 64, gapGrp = 96, x0 = 24, headH = 88, step = 70;
     let x = x0; const gx = [];
     L.groups.forEach((g, gi) => {
       const start = x;
@@ -1892,28 +1900,41 @@ const BomViews = (function () {
       gx.push({ x0: start - 10, x1: x + 10, g }); x += gapGrp;
     });
     if (!cols.length) { $("#main").innerHTML = empty("There is no architecture to draw. Load a system BOM that has zones, components or flows."); return; }
-    const W = Math.max(600, x - gapGrp + x0), maxItems = Math.max(1, ...cols.map((c) => c.items.length)), H = headH + maxItems * step + 40;
+    // Trust boundaries sit in the gap between two neighbouring groups. Their names and counts go in a band under the zones.
+    const byGap = dict();
+    L.links.forEach((l) => { if (l.b === l.a + 1) (byGap[l.a] = byGap[l.a] || []).push(l); });
+    const rows = Math.max(0, ...Object.values(byGap).map((v) => v.length));
+    const W = Math.max(600, x - gapGrp + x0), maxItems = Math.max(1, ...cols.map((c) => c.items.length));
+    const zoneBottom = headH + maxItems * step + 30, H = zoneBottom + 10 + (rows ? 12 + rows * 26 : 0);
     const pos = dict(), colOf = dict(), nodeUcs = nodeUseCases();
     cols.forEach((c, ci) => c.items.forEach((id, i) => { colOf[id] = ci; pos[id] = { x: c.x + (cw - nw) / 2, y: headH + i * step }; }));
     const onUc = (id) => !archUc || (nodeUcs[id] && nodeUcs[id].has(archUc));
+    /** The one threat-count badge: a black circle with the number, used on boxes, flows and trust boundaries. */
+    const badge = (cx, cy, n) => `<circle class="cnt${n ? "" : " zero"}" cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="10"/><text class="cnt-t${n ? "" : " zero-t"}" x="${cx.toFixed(1)}" y="${(cy + 4).toFixed(1)}" text-anchor="middle">${n}</text>`;
     let svg = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="--sw:${W}px" data-w="${W}" data-h="${H}" role="group" aria-label="Architecture diagram"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>`;
-    gx.forEach((o) => { if (o.g.nested) svg += `<rect class="grp" x="${o.x0}" y="8" width="${o.x1 - o.x0}" height="${H - 16}" rx="10"/><text class="grp-t" x="${o.x0 + 12}" y="28">${esc(trunc(o.g.name.toUpperCase(), 40))}</text>`; });
+    gx.forEach((o) => { if (o.g.nested) svg += `<rect class="grp" x="${o.x0}" y="8" width="${o.x1 - o.x0}" height="${zoneBottom}" rx="10"/><text class="grp-t" x="${o.x0 + 12}" y="28">${esc(trunc(o.g.name.toUpperCase(), 40))}</text>`; });
     cols.forEach((c) => {
       const can = c.id && ent[c.id];
-      svg += `<g class="node zone-g${can && archSel === c.id ? " sel" : ""}" ${can ? `data-id="${esc(c.id)}" tabindex="0" role="button" data-tip="Zone: ${esc(c.name)}"` : ""} aria-label="Zone ${esc(c.name)}"><rect class="zone" x="${c.x}" y="42" width="${cw}" height="${H - 52}" rx="10"/><text class="zone-t" x="${c.x + 12}" y="64">${esc(trunc(c.name.toUpperCase(), 26))}</text></g>`;
+      svg += `<g class="node zone-g${can && archSel === c.id ? " sel" : ""}" ${can ? `data-id="${esc(c.id)}" tabindex="0" role="button" data-tip="Zone: ${esc(c.name)}"` : ""} aria-label="Zone ${esc(c.name)}"><rect class="zone" x="${c.x}" y="42" width="${cw}" height="${zoneBottom - 42}" rx="10"/><text class="zone-t" x="${c.x + 12}" y="64">${esc(trunc(c.name.toUpperCase(), 28))}</text></g>`;
     });
-    // Trust boundaries: a dashed line in the gap between two neighbouring groups, with one count per boundary.
-    const byGap = dict();
-    L.links.forEach((l) => { if (l.b === l.a + 1) (byGap[l.a] = byGap[l.a] || []).push(l); });
-    Object.keys(byGap).forEach((a) => {
-      const bx = (gx[a].x1 + gx[+a + 1].x0) / 2;
-      svg += `<line class="bnd" x1="${bx}" y1="12" x2="${bx}" y2="${H - 12}"/>`;
+    // The dashed line of each trust boundary runs the full height. In the band under the zones, each boundary in the gap
+    // has its own row: a count badge on the line, and the boundary's name beside it.
+    const gapX = Object.keys(byGap).map((a) => [+a, (gx[a].x1 + gx[+a + 1].x0) / 2]).sort((p, q) => p[1] - q[1]);
+    let bnds = "";
+    gapX.forEach(([a, bx], gi) => {
+      svg += `<line class="bnd" x1="${bx}" y1="12" x2="${bx}" y2="${H - 8}"/>`;
+      const room = ((gi + 1 < gapX.length ? gapX[gi + 1][1] : W) - bx - 34) / 6.6;
       byGap[a].forEach((l, i) => {
-        const n = nb(l.id, "threat").length, cy = H - 44 - i * 30;
-        svg += `<g class="node${archSel === l.id ? " sel" : ""}" data-id="${esc(l.id)}" tabindex="0" role="button" aria-label="${esc(nm(l.id))}, ${plural(n, "threat")}" data-tip="Trust boundary: ${esc(nm(l.id))} · ${plural(n, "threat")}"><circle class="bnd-c" cx="${bx}" cy="${cy}" r="11"/><text class="bnd-t" x="${bx}" y="${cy + 4}" text-anchor="middle">${n}</text></g>`;
+        const n = nb(l.id, "threat").length, cy = zoneBottom + 22 + i * 26;
+        bnds += `<g class="node${archSel === l.id ? " sel" : ""}" data-id="${esc(l.id)}" tabindex="0" role="button" aria-label="Trust boundary ${esc(nm(l.id))}, ${plural(n, "threat")}" data-tip="Trust boundary: ${esc(nm(l.id))} · ${plural(n, "threat")}">${badge(bx, cy, n)}<text class="bnd-l" x="${bx + 16}" y="${cy + 4}">${esc(trunc(nm(l.id), Math.max(8, Math.floor(room))))}</text></g>`;
       });
     });
-    const used = dict(); let skipped = 0;
+    // Each count badge goes where it hits no other badge and no box, so lines and other badges never cover a number.
+    const placed = [];
+    Object.keys(pos).forEach((id) => placed.push([pos[id].x + nw - 20, pos[id].y + 34]));
+    const inBox = (px, py) => Object.keys(pos).some((id) => px > pos[id].x - 12 && px < pos[id].x + nw + 12 && py > pos[id].y - 12 && py < pos[id].y + nh + 12);
+    const free = (px, py) => !inBox(px, py) && placed.every(([qx, qy]) => Math.hypot(px - qx, py - qy) > 23);
+    const used = dict(); let skipped = 0, badges = "";
     D.flows.forEach((f) => {
       const s = canon(f.source), d = canon(f.destination);
       if (!pos[s] || !pos[d] || s === d) { skipped++; return; }
@@ -1923,8 +1944,10 @@ const BomViews = (function () {
       if (cs === cd) { x1 = pos[s].x + nw; y1 = cy(s); x2 = pos[d].x + nw; y2 = cy(d); const o = 34 + 12 * (used[key] - 1); c1x = x1 + o; c1y = y1; c2x = x2 + o; c2y = y2; }
       else if (cs < cd) { x1 = pos[s].x + nw; y1 = cy(s); x2 = pos[d].x; y2 = cy(d); const bow = cd - cs > 1 ? -50 * (cd - cs - 1) : 0; c1x = x1 + 60; c1y = y1 + bow; c2x = x2 - 60; c2y = y2 + bow; }
       else { x1 = pos[s].x; y1 = cy(s); x2 = pos[d].x + nw; y2 = cy(d); const bow = cs - cd > 1 ? -50 * (cs - cd - 1) : 0; c1x = x1 - 60; c1y = y1 + bow; c2x = x2 + 60; c2y = y2 + bow; }
-      const t = 0.5;
-      const lx = (1 - t) ** 3 * x1 + 3 * (1 - t) ** 2 * t * c1x + 3 * (1 - t) * t * t * c2x + t ** 3 * x2, ly = (1 - t) ** 3 * y1 + 3 * (1 - t) ** 2 * t * c1y + 3 * (1 - t) * t * t * c2y + t ** 3 * y2;
+      const B = (t) => [(1 - t) ** 3 * x1 + 3 * (1 - t) ** 2 * t * c1x + 3 * (1 - t) * t * t * c2x + t ** 3 * x2, (1 - t) ** 3 * y1 + 3 * (1 - t) ** 2 * t * c1y + 3 * (1 - t) * t * t * c2y + t ** 3 * y2];
+      const tries = [0.5, 0.42, 0.58, 0.34, 0.66, 0.27, 0.73, 0.2, 0.8];
+      const at = tries.map(B).find(([px, py]) => free(px, py)) || B(0.5);
+      placed.push(at);
       // One line per use case, side by side, in the use case's colour. A flow in no use case gets one grey line.
       const lanes = f.usecases.length ? f.usecases : [null];
       const len = Math.hypot(x2 - x1, y2 - y1) || 1, nx = -(y2 - y1) / len, ny = (x2 - x1) / len;
@@ -1936,21 +1959,22 @@ const BomViews = (function () {
         const P = (px, py) => `${(px + nx * o).toFixed(1)},${(py + ny * o).toFixed(1)}`;
         svg += `<path class="edge${u === null ? "" : " " + ucClass(u)}${archSel === f.id ? " sel" : ""}" data-id="${esc(f.id)}" d="M${P(x1, y1)} C${P(c1x, c1y)} ${P(c2x, c2y)} ${P(x2, y2)}"${i === lanes.length - 1 ? ' marker-end="url(#ar)"' : ""}/>`;
       });
-      svg += `<path class="hit" data-id="${esc(f.id)}" data-tip="${esc(tip)}" d="M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}"/>
- <g class="node${archSel === f.id ? " sel" : ""}" data-id="${esc(f.id)}" tabindex="0" role="button" aria-label="${esc(f.name)}, ${plural(n, "threat")}" data-tip="${esc(tip)}"><circle class="cnt${n ? "" : " zero"}" cx="${lx.toFixed(1)}" cy="${ly.toFixed(1)}" r="10"/><text class="cnt-t${n ? "" : " zero-t"}" x="${lx.toFixed(1)}" y="${(ly + 4).toFixed(1)}" text-anchor="middle">${n}</text></g></g>`;
+      svg += `<path class="hit" data-id="${esc(f.id)}" data-tip="${esc(tip)}" d="M${x1},${y1} C${c1x},${c1y} ${c2x},${c2y} ${x2},${y2}"/></g>`;
+      badges += `<g class="node${archSel === f.id ? " sel" : ""}${dim}" data-id="${esc(f.id)}" tabindex="0" role="button" aria-label="${esc(f.name)}, ${plural(n, "threat")}" data-tip="${esc(tip)}">${badge(at[0], at[1], n)}</g>`;
     });
     Object.keys(pos).forEach((id) => {
       const p = pos[id], n = nT(id), e = ent[id], uses = [...(nodeUcs[id] || [])];
-      const dots = uses.map((u, i) => `<circle class="udot ${ucClass(u)}" cx="${p.x + nw - 12 - i * 10}" cy="${p.y + 12}" r="3.5"/>`).join("");
+      const dots = uses.map((u, i) => `<circle class="udot ${ucClass(u)}" cx="${p.x + nw - 14 - i * 10}" cy="${p.y + 12}" r="3.5"/>`).join("");
       const tip = `${e.label} · ${plural(n, "threat")}${uses.length ? " · " + uses.map(ucLabel).join(", ") : ""}`;
-      svg += `<g class="node${archSel === id ? " sel" : ""}${onUc(id) ? "" : " dim"}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(e.label)}, ${plural(n, "threat")}" data-tip="${esc(tip)}"><rect class="box" x="${p.x}" y="${p.y}" width="${nw}" height="${nh}" rx="6"/><text class="t1" x="${p.x + 12}" y="${p.y + 24}">${esc(trunc(e.label, uses.length > 1 ? 19 : 21))}</text><text class="t2" x="${p.x + 12}" y="${p.y + 43}">${esc(shortType(e.type || e.kind))} · ${plural(n, "threat")}</text>${dots}</g>`;
+      svg += `<g class="node${archSel === id ? " sel" : ""}${onUc(id) ? "" : " dim"}" data-id="${esc(id)}" tabindex="0" role="button" aria-label="${esc(e.label)}, ${plural(n, "threat")}" data-tip="${esc(tip)}"><rect class="box" x="${p.x}" y="${p.y}" width="${nw}" height="${nh}" rx="6"/><text class="t1" x="${p.x + 12}" y="${p.y + 24}">${esc(trunc(e.label, 22))}</text><text class="t2" x="${p.x + 12}" y="${p.y + 43}">${esc(shortType(e.type || e.kind))}</text>${dots}${badge(p.x + nw - 20, p.y + 34, n)}</g>`;
     });
-    svg += "</svg>";
+    // Badges last, so no line is drawn over a number.
+    svg += badges + bnds + "</svg>";
     const ucs = D.usecases.filter((u) => D.flows.some((f) => f.usecases.includes(u.id)));
     const seg = ucs.length ? `<div class="seg-ctl" role="group" aria-label="Highlight a use case"><button type="button" data-archuc="" aria-pressed="${!archUc}">All use cases</button>${ucs.map((u) => `<button type="button" data-archuc="${esc(u.id)}" aria-pressed="${archUc === u.id}">${ucDot(u.id)}${esc(u.name)}</button>`).join("")}</div>` : "";
     const zoomCtl = `<div class="toolbar-r noprint zoom" role="group" aria-label="Diagram size"><button type="button" class="btn ghost" data-archzoom="out" title="Zoom out" aria-label="Zoom out">−</button><button type="button" class="btn ghost" data-archzoom="fit" id="zoomlbl" title="Fit to the width">Fit</button><button type="button" class="btn ghost" data-archzoom="in" title="Zoom in" aria-label="Zoom in">+</button><button type="button" class="btn" data-archfull id="fullbtn"></button></div>`;
     $("#main").innerHTML = `<div class="page"><section class="sec" id="archsec"><div class="sec-h"><h2>Architecture</h2><span class="toolbar-r">${seg}${zoomCtl}</span></div>
- <p class="lead">The system BOM drawn by zone. Each flow has one line per use case, in that use case's colour, and the dots on a box show which use cases reach it. Numbers count the threats on each item. Red dashed lines are trust boundaries. Select an item to see its threats and mitigations below the diagram. Use <b>Full view</b> to fill the window, with the diagram at the top and the details under it, or <b>+</b> and <b>−</b> to zoom.${skipped ? ` ${plural(skipped, "flow")} not drawn because an end is not placed in a zone.` : ""}</p>
+ <p class="lead">The system BOM drawn by zone. Each flow has one line per use case, in that use case's colour, and the dots on a box show which use cases reach it. The black circles count the threats on each box, flow and trust boundary. Red dashed lines are trust boundaries, named under the zones. Select an item to see its threats and mitigations below the diagram. Use <b>Full view</b> to fill the window, with the diagram at the top and the details under it, or <b>+</b> and <b>−</b> to zoom.${skipped ? ` ${plural(skipped, "flow")} not drawn because an end is not placed in a zone.` : ""}</p>
  <div id="svgwrap">${svg}</div></section><section class="sec" id="archinfo">${archInfo()}</section></div>`;
     applyZoom();
   }
